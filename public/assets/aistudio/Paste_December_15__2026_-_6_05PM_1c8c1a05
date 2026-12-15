@@ -1,0 +1,2166 @@
+MASTER DEVELOPMENT PROMPT
+
+Student Report Card Generator – Sister Nivedita Model School
+
+1. Project Overview
+
+Build a small, reliable, single-user, offline-first Student Report Card Generator for Sister Nivedita Model School.
+
+The application will manage student information, academic sessions, classes, sections, subjects, examination components, obtained marks, grading and report card generation.
+
+The application must support importing existing Excel marks sheets and generating:
+
+Individual student report cards as PDF.
+
+All students' report cards as separate PDF files.
+
+One merged PDF containing all selected report cards.
+
+ZIP containing all individual report cards.
+
+The application must be simple to operate, easy to maintain and suitable for long-term use in a school office.
+
+Do not build a complete School ERP. Keep the project focused exclusively on report card management.
+
+
+
+
+2. Technology Stack
+
+Use the following technologies:
+
+Technology
+
+Purpose
+
+HTML5
+
+Application structure
+
+CSS3
+
+Application styling
+
+Vanilla JavaScript
+
+Application logic
+
+IndexedDB
+
+Local database
+
+SheetJS (xlsx)
+
+Excel import and export
+
+jsPDF
+
+PDF generation
+
+jsPDF-AutoTable
+
+PDF tables
+
+pdf-lib
+
+Merge PDF documents
+
+JSZip
+
+ZIP backup and PDF packaging
+
+Requirements:
+
+No Angular, React or Vue.
+
+No FastAPI, Node.js backend or remote database.
+
+No external API dependency.
+
+No cloud dependency.
+
+No mandatory internet connection.
+
+Bundle all required JavaScript libraries locally.
+
+Keep the application compatible with modern desktop browsers, especially Chrome on Windows.
+
+Use a stable local application origin, preferably localhost, for IndexedDB reliability. Include a simple launch mechanism if required. Do not depend on opening an HTML file through an inconsistent file:// origin.
+
+
+
+
+3. Development Principles
+
+Follow these principles throughout development:
+
+Keep the architecture simple.
+
+Avoid unnecessary abstractions and dependencies.
+
+Use modular JavaScript files.
+
+Keep database operations separate from UI logic.
+
+Never hardcode class-wise subjects or examination components.
+
+Make academic structures configurable.
+
+Validate data before saving.
+
+Prevent accidental data loss.
+
+Keep all application data locally.
+
+Make backup and restoration reliable.
+
+Provide clear error messages.
+
+Do not introduce features outside the project scope without a genuine requirement.
+
+Use readable code, meaningful variable names and consistent naming conventions.
+
+Do not create unnecessarily large files.
+
+
+
+
+4. Application Modules
+
+Develop the following modules.
+
+Module A: Dashboard
+
+Display:
+
+Current academic session.
+
+Total students.
+
+Total classes.
+
+Total sections.
+
+Class-wise student count.
+
+Marks entry/import status.
+
+Report cards generated.
+
+Last successful backup date.
+
+Provide shortcuts to:
+
+Student Management.
+
+Academic Setup.
+
+Marks Import.
+
+Marks Management.
+
+Report Card Generation.
+
+Backup and Restore.
+
+Module B: Student Master
+
+Maintain student information.
+
+Fields:
+
+Student ID (unique).
+
+Admission Number (unique).
+
+Roll Number.
+
+Student Name.
+
+Father Name.
+
+Mother Name.
+
+Date of Birth.
+
+Gender.
+
+Class.
+
+Section.
+
+Academic Session.
+
+Student Photograph (optional).
+
+Status (Active/Inactive).
+
+Features:
+
+Add student.
+
+Edit student.
+
+View student.
+
+Search student.
+
+Filter by class and section.
+
+Import students from Excel.
+
+Export student list to Excel.
+
+Promote students to the next class.
+
+Maintain historical academic records.
+
+Important:
+
+Student ID and Admission Number must remain stable across academic sessions. Do not use student name or roll number as the permanent identity of a student.
+
+Module C: Academic Setup
+
+Manage academic structures dynamically.
+
+1. Academic Sessions
+
+Examples:
+
+2026-2027
+
+2027-2028
+
+2. Classes
+
+Initial classes:
+
+Nursery
+
+LKG
+
+UKG
+
+STD-I
+
+STD-II
+
+STD-III
+
+STD-IV
+
+Allow adding, editing and reordering classes.
+
+3. Sections
+
+Examples:
+
+A
+
+B
+
+C
+
+A class may have multiple sections.
+
+4. Subjects
+
+Initial subjects:
+
+Bengali
+
+English
+
+English Language
+
+Mathematics
+
+EVS
+
+Social Studies (SST)
+
+GK
+
+Hindi
+
+Subjects must be configurable separately for each class.
+
+5. Examination Components
+
+Components must be configurable.
+
+Examples:
+
+Pre. Test
+
+Note Book
+
+Project
+
+SEA
+
+Half Yearly
+
+Each component must support:
+
+Component Name.
+
+Maximum Marks.
+
+Display Order.
+
+Applicable Classes.
+
+Applicable Subjects.
+
+Examination/Assessment association.
+
+The maximum marks must be configurable independently for each class and subject.
+
+Never assume that all classes use the same examination structure.
+
+
+
+
+5. Report Card Format Management
+
+This is one of the most important parts of the application.
+
+The application must support different report card formats depending on the class.
+
+Do not create separate hardcoded PDF generation functions for every class.
+
+Instead, use a configuration-driven report card template system.
+
+Existing Report Card Formats
+
+Format 0 – COMMON
+
+Applicable as the common/base format.
+
+Includes:
+
+Header Fields.
+
+Student Identity Fields.
+
+Scholastic Area Fields.
+
+Subject rows: BENGALI, ENGLISH, MATHEMATICS.
+
+Overall Result.
+
+Co-Scholastic Areas.
+
+Discipline.
+
+Other Fields.
+
+Signatures.
+
+Format 1 – NURSERY
+
+Based on Format 0.
+
+Add SEA as a subject component.
+
+Nursery component structure:
+
+Component
+
+Maximum Marks
+
+Pre. Test
+
+10
+
+Note Book
+
+10
+
+Project
+
+10
+
+SEA
+
+10
+
+Half Yearly
+
+60
+
+Total
+
+100
+
+Format 2 – LKG / UKG
+
+Based on Format 0.
+
+Additional subjects:
+
+EVS.
+
+GK.
+
+Format 3 – STD-I / STD-II
+
+Based on Format 2.
+
+Additional subjects:
+
+English Language.
+
+Hindi.
+
+Format 4 – STD-III / STD-IV
+
+Based on Format 3.
+
+Additional subject:
+
+Social Studies (SST).
+
+This format uses the complete marks, grading, attendance and remarks section.
+
+The full-format component structure is:
+
+Component
+
+Maximum Marks
+
+Pre. Test
+
+10
+
+Note Book
+
+5
+
+Project
+
+5
+
+Half Yearly
+
+80
+
+Total
+
+100
+
+Important configuration rules:
+
+Format 0 is the common foundation.
+
+Other formats inherit common fields and add or override class-specific configurations.
+
+A format must be assignable to one or more classes.
+
+Subject lists must be editable.
+
+Component lists and maximum marks must be editable.
+
+Field visibility must be configurable.
+
+Display order must be configurable.
+
+Different classes may use different report card layouts.
+
+Existing report card formats must be preserved as initial configurations, not permanently hardcoded in JavaScript.
+
+There is an important distinction between the original format notes and the complete field list below. The application must support configuring whether overall results, co-scholastic areas, discipline, attendance and remarks appear in each class. Do not silently assume these fields have identical visibility across all formats.
+
+
+
+
+6. Complete Report Card Fields
+
+The report card should support the following fields.
+
+A. Header Fields
+
+School Name.
+
+School Address.
+
+Mobile Number.
+
+Email Address.
+
+Report Card Title.
+
+School Logo.
+
+Allow editing school information through application settings.
+
+B. Student Identity Fields
+
+Student ID.
+
+Class and Section.
+
+Academic Session.
+
+Roll Number.
+
+Student Name.
+
+Father Name.
+
+Mother Name.
+
+Date of Birth.
+
+Student Photograph (optional).
+
+C. Scholastic Area
+
+Default examination title:
+
+ANNUAL EXAMINATION (100 MARKS)
+
+Default table structure for the full format:
+
+SUBJECT
+
+Pre. Test (10)
+
+Note Book (5)
+
+PROJECT (5)
+
+Half Yearly (80)
+
+Total (100)
+
+Grade
+
+Subject rows must be generated dynamically based on the selected class configuration.
+
+Initial subjects:
+
+BENGALI.
+
+ENGLISH.
+
+ENGLISH LANGUAGE.
+
+MATHEMATICS.
+
+EVS.
+
+SOCIAL STUDIES.
+
+GK.
+
+HINDI.
+
+Do not display subjects that are not assigned to the selected class.
+
+Do not display irrelevant components.
+
+For Nursery, use its separate component structure, including SEA.
+
+D. Overall Result
+
+Support:
+
+Overall Marks (e.g. 677 / 800).
+
+Percentage.
+
+Overall Grade.
+
+Rank.
+
+The application must calculate totals and percentages automatically.
+
+Rank should be calculated only when the required class/section result data is available.
+
+E. Co-Scholastic Areas
+
+Use a configurable 3-point grading scale:
+
+A
+
+B
+
+C
+
+Initial fields:
+
+Work Education.
+
+Art Education.
+
+Health & Physical Education.
+
+Life Skills.
+
+F. Discipline
+
+Use a configurable 3-point grading scale:
+
+A
+
+B
+
+C
+
+Initial fields:
+
+Regularity & Punctuality.
+
+Sincerity.
+
+Behavior & Values.
+
+Respectfulness & Rules & Regulations.
+
+G. Other Fields
+
+Remarks.
+
+Attendance.
+
+Issue Date.
+
+Attendance should support Present Days and Total Working Days, with percentage calculated automatically.
+
+Example: 84.85%.
+
+H. Signatures
+
+Class Teacher.
+
+Principal.
+
+Provide signature areas in the PDF.
+
+
+
+
+7. Grading System
+
+Implement a configurable grading system.
+
+Initial requirement:
+
+8-point grade scale (A+ to E).
+
+Do not assume grade boundaries without confirmation.
+
+Allow configuration of:
+
+Grade.
+
+Minimum Percentage.
+
+Maximum Percentage.
+
+Display Order.
+
+Support separate grading configurations if different classes require different grading rules.
+
+Calculate:
+
+Subject total.
+
+Subject percentage.
+
+Subject grade.
+
+Overall total.
+
+Overall percentage.
+
+Overall grade.
+
+Use proper decimal handling and rounding rules.
+
+Never calculate grades from rounded percentages when the original marks provide a more accurate result.
+
+Do not automatically decide pass/fail criteria without a configured rule.
+
+
+
+
+8. Marks Management
+
+Provide two ways to enter marks.
+
+Method 1: Excel Import
+
+This is the primary method.
+
+The school already maintains class-wise Excel score sheets.
+
+The application must support importing existing Excel files without requiring unnecessary changes to the original files.
+
+Import workflow:
+
+Select Academic Session.
+
+Select Class.
+
+Select Section.
+
+Select Examination.
+
+Upload Excel file.
+
+Read available worksheets.
+
+Allow selecting the required worksheet.
+
+Display Excel column headers.
+
+Allow mapping Excel columns to application fields.
+
+Match students using Admission Number or Student ID.
+
+Validate marks.
+
+Display import preview.
+
+Show errors and warnings.
+
+Confirm import.
+
+Save validated marks.
+
+Import Validation
+
+Check:
+
+Unknown students.
+
+Duplicate students.
+
+Duplicate roll numbers.
+
+Missing marks.
+
+Invalid numbers.
+
+Marks exceeding maximum marks.
+
+Missing subjects.
+
+Missing components.
+
+Incorrect class or section.
+
+Existing marks that would be overwritten.
+
+Never silently overwrite existing marks.
+
+Provide options to:
+
+Skip existing marks.
+
+Update existing marks after confirmation.
+
+Import only new records.
+
+Maintain an import summary showing:
+
+Total Excel records.
+
+Successfully matched students.
+
+Imported marks.
+
+Skipped records.
+
+Failed records.
+
+Method 2: Manual Marks Entry
+
+Provide a simple spreadsheet-like interface.
+
+Allow:
+
+Student-wise marks entry.
+
+Subject-wise marks entry.
+
+Component-wise marks entry.
+
+Edit obtained marks.
+
+Search by roll or student name.
+
+Filter by class and section.
+
+Validate all entries before saving.
+
+
+
+
+9. Result Processing
+
+Generate results from stored marks and academic configurations.
+
+Calculations must be automatic.
+
+The system must support:
+
+Component-wise total.
+
+Subject-wise total.
+
+Subject-wise grade.
+
+Overall obtained marks.
+
+Overall maximum marks.
+
+Overall percentage.
+
+Overall grade.
+
+Rank.
+
+Attendance percentage.
+
+Missing marks must not automatically be treated as zero.
+
+Distinguish between:
+
+Not entered.
+
+Absent.
+
+Exempted.
+
+Zero marks.
+
+Support these states where applicable.
+
+Do not include exempted components in the maximum-mark denominator unless the configured examination rules explicitly require it.
+
+Provide a result preview before report card generation.
+
+
+
+
+10. PDF Report Card Generator
+
+Use jsPDF and jsPDF-AutoTable.
+
+Requirements:
+
+A4 paper.
+
+Portrait orientation by default.
+
+Professional school report card design.
+
+Consistent margins.
+
+Proper table alignment.
+
+Readable fonts.
+
+School logo.
+
+Student photograph.
+
+Configurable headers and footers.
+
+Signature areas.
+
+Automatic page layout.
+
+Proper handling of long student names.
+
+Correct marks alignment.
+
+Class-specific layouts.
+
+Generate PDFs according to the selected report card format.
+
+Support:
+
+Individual student report card.
+
+Selected students' report cards.
+
+Entire class report cards.
+
+Entire section report cards.
+
+Individual PDF files.
+
+One merged PDF.
+
+ZIP containing individual PDFs.
+
+For merged PDFs:
+
+Maintain roll-number order.
+
+Keep one student report card per page when the template is designed for one page.
+
+Preserve the original report card layout.
+
+Avoid blank pages.
+
+Before generation, show:
+
+Selected academic session.
+
+Class.
+
+Section.
+
+Number of students.
+
+Missing marks warnings.
+
+Number of report cards to generate.
+
+Do not generate final PDFs when mandatory marks or required student information are missing.
+
+
+
+
+11. Database Design
+
+Use IndexedDB.
+
+Keep database operations in a dedicated module.
+
+Suggested object stores:
+
+students
+
+academicSessions
+
+classes
+
+sections
+
+subjects
+
+classSubjects
+
+examinations
+
+components
+
+subjectComponents
+
+reportFormats
+
+reportFields
+
+studentMarks
+
+studentGrades
+
+studentAttendance
+
+schoolSettings
+
+importHistory
+
+applicationMetadata
+
+Use unique IDs and proper relationships.
+
+Important database rules:
+
+Student ID must be stable.
+
+Academic session must be associated with student enrollment.
+
+Class and section must be associated with academic enrollment.
+
+Marks must reference student, session, class, examination, subject and component.
+
+Report format must be associated with the relevant class or examination configuration.
+
+Do not duplicate student master records when a student is promoted.
+
+Use database transactions wherever multiple related records are saved together.
+
+Include database schema versioning and migration support.
+
+
+
+
+12. Complete Backup and Restore System
+
+This is a critical requirement.
+
+The application must have a complete backup and restoration system.
+
+Do not rely only on IndexedDB as the permanent storage location.
+
+Backup
+
+Provide a button:
+
+EXPORT COMPLETE BACKUP
+
+Generate one ZIP file containing:
+
+school-report-card-backup.zip
+│
+├── manifest.json
+├── database/
+│   └── all_data.json
+│
+├── students/
+│   └── student_photos/
+│
+├── assets/
+│   ├── school_logo.png
+│   └── signatures/
+│
+└── metadata/
+    ├── schema_version.json
+    └── checksum.json
+
+Backup must include:
+
+All students.
+
+Academic sessions.
+
+Classes.
+
+Sections.
+
+Subjects.
+
+Components.
+
+Examination configurations.
+
+Report card formats.
+
+Report card settings.
+
+Obtained marks.
+
+Grades.
+
+Attendance.
+
+School settings.
+
+Student photographs.
+
+School logo.
+
+Signature images.
+
+Relevant application metadata.
+
+No important user data should be excluded.
+
+Backup Metadata
+
+Include:
+
+Application name.
+
+Application version.
+
+Backup date and time.
+
+Database schema version.
+
+Backup format version.
+
+Record counts.
+
+File checksums.
+
+Use SHA-256 checksums for backup integrity verification.
+
+Restore
+
+Provide a button:
+
+RESTORE COMPLETE BACKUP
+
+Restore workflow:
+
+Select backup ZIP.
+
+Validate ZIP structure.
+
+Validate manifest.
+
+Verify checksums.
+
+Check backup version.
+
+Check database schema compatibility.
+
+Display backup information.
+
+Display record counts.
+
+Ask for confirmation.
+
+Create an automatic pre-restore backup.
+
+Restore the data.
+
+Verify restored records.
+
+Display restore summary.
+
+Important:
+
+Never overwrite current data without confirmation.
+
+Never partially restore a backup.
+
+If restoration fails, retain or restore the previous database.
+
+Reject corrupted or incomplete backups.
+
+Support compatible older backup versions through migrations.
+
+Provide clear error messages.
+
+Use a safe restore strategy with temporary data validation before replacing the active database.
+
+Additional Backup Features
+
+Manual backup.
+
+Automatic backup reminder.
+
+Backup before major imports.
+
+Backup before restoration.
+
+Backup history.
+
+Verify backup functionality.
+
+The user must be able to move the complete application data to another computer using the backup ZIP.
+
+
+
+
+13. User Interface
+
+Design a clean, professional school administration interface.
+
+Design principles:
+
+Simple sidebar navigation.
+
+Clear page headings.
+
+Minimal colours.
+
+Readable tables.
+
+Consistent buttons.
+
+Responsive layout.
+
+Easy navigation.
+
+No unnecessary animations.
+
+No overly complicated dashboards.
+
+Use a professional blue-and-white visual theme.
+
+Prioritize usability over decorative design.
+
+
+
+
+14. Project Folder Structure
+
+Use a modular folder structure.
+
+student-report-card/
+│
+├── index.html
+│
+├── css/
+│   ├── style.css
+│   ├── layout.css
+│   └── report-card.css
+│
+├── js/
+│   ├── app.js
+│   ├── database.js
+│   ├── db_migrations.js
+│   ├── students.js
+│   ├── academics.js
+│   ├── subjects.js
+│   ├── examinations.js
+│   ├── components.js
+│   ├── report_formats.js
+│   ├── excel_import.js
+│   ├── marks.js
+│   ├── results.js
+│   ├── grading.js
+│   ├── pdf_generator.js
+│   ├── backup.js
+│   ├── restore.js
+│   └── utilities.js
+│
+├── libraries/
+│   ├── xlsx.full.min.js
+│   ├── jspdf.umd.min.js
+│   ├── jspdf.plugin.autotable.min.js
+│   ├── pdf-lib.min.js
+│   └── jszip.min.js
+│
+├── assets/
+│   ├── logo.png
+│   ├── fonts/
+│   └── images/
+│
+├── templates/
+│   └── report-card/
+│
+├── data/
+│   └── initial_configuration.json
+│
+└── README.md
+
+Adjust the structure only when necessary.
+
+Do not create unnecessary modules.
+
+
+
+
+15. Data Safety and Reliability
+
+The application must prioritize data accuracy.
+
+Implement:
+
+Required-field validation.
+
+Unique student identifiers.
+
+Duplicate detection.
+
+Marks validation.
+
+Import preview.
+
+Confirmation before overwriting.
+
+Safe database transactions.
+
+Database versioning.
+
+Backup verification.
+
+Restore validation.
+
+Error logging.
+
+Graceful handling of unexpected errors.
+
+Important:
+
+A PDF report card must always be generated from saved and validated database records, not from temporary Excel data.
+
+Never silently discard user-entered information.
+
+Never automatically clear the database.
+
+Do not depend on browser cache for persistent storage.
+
+
+
+
+16. Development Workflow
+
+Develop the application in phases.
+
+Do not attempt to build everything in one step.
+
+Phase 1: Foundation
+
+Create project structure.
+
+Create basic UI.
+
+Implement IndexedDB.
+
+Implement database versioning.
+
+Implement initial application settings.
+
+Phase 2: Academic Management
+
+Academic sessions.
+
+Classes.
+
+Sections.
+
+Subjects.
+
+Examinations.
+
+Components.
+
+Class-wise subject configuration.
+
+Phase 3: Student Management
+
+Student master.
+
+Student enrollment.
+
+Excel student import.
+
+Student search and editing.
+
+Phase 4: Report Format Configuration
+
+Implement Format 0.
+
+Implement Format 1.
+
+Implement Format 2.
+
+Implement Format 3.
+
+Implement Format 4.
+
+Implement configurable field visibility.
+
+Implement configurable subject and component structures.
+
+Phase 5: Marks Management
+
+Excel upload.
+
+Column mapping.
+
+Student matching.
+
+Validation.
+
+Import preview.
+
+Marks saving.
+
+Manual marks entry.
+
+Phase 6: Result Processing
+
+Component totals.
+
+Subject totals.
+
+Percentage.
+
+Grades.
+
+Rank.
+
+Attendance.
+
+Remarks.
+
+Phase 7: PDF Generation
+
+Report card templates.
+
+PDF preview.
+
+Individual PDF.
+
+Bulk PDF.
+
+Merged PDF.
+
+ZIP export.
+
+Phase 8: Backup and Restore
+
+Complete JSON export.
+
+ZIP backup.
+
+SHA-256 validation.
+
+Restore preview.
+
+Safe restore.
+
+Backup verification.
+
+Phase 9: Testing
+
+Test all classes and formats.
+
+Test:
+
+Excel import with valid data.
+
+Excel import with invalid data.
+
+Duplicate students.
+
+Missing marks.
+
+Marks exceeding maximum marks.
+
+Different class configurations.
+
+Individual PDF generation.
+
+Merged PDF generation.
+
+ZIP generation.
+
+Complete backup.
+
+Restore on the same computer.
+
+Restore on another computer.
+
+Restoration from an older compatible backup.
+
+
+
+
+17. AI Coding Instructions
+
+You are acting as a senior JavaScript developer.
+
+Follow these rules while developing:
+
+First inspect the existing project files.
+
+Understand the current folder structure before changing anything.
+
+Prepare a simple implementation plan.
+
+Implement one development phase at a time.
+
+Do not generate the entire application in one response.
+
+Do not unnecessarily rewrite working code.
+
+Do not introduce unnecessary dependencies.
+
+Use vanilla JavaScript.
+
+Keep functions small and reusable.
+
+Maintain consistent naming conventions.
+
+Handle errors properly.
+
+Validate all user input.
+
+Explain which files are being created or modified.
+
+Test each module before moving to the next phase.
+
+Update README.md when implementation changes affect setup or usage.
+
+When a requirement is unclear, identify the ambiguity before implementing it.
+
+Do not invent academic rules, grading boundaries, pass marks or examination calculations.
+
+Keep all important academic settings editable.
+
+If a change affects the database schema, provide the required migration.
+
+Do not claim that a feature is complete until it has been implemented and tested.
+
+
+
+
+18. Initial Development Task
+
+Do not start coding the entire application immediately.
+
+First perform these tasks:
+
+Review the complete requirements.
+
+Identify any conflicting or incomplete academic rules.
+
+Propose the simplest architecture.
+
+Finalize the IndexedDB database structure.
+
+Design the report format configuration system.
+
+Define the Excel import data structure.
+
+Define the complete backup and restore structure.
+
+Prepare the development phases and acceptance criteria.
+
+Present the proposed architecture and wait for approval before implementing Phase 1.
+
+Final Project Objective
+
+Deliver a small, offline-first Student Report Card Generator that allows Sister Nivedita Model School to:
+
+Maintain student records.
+
+Manage classes and sections.
+
+Configure subjects and examination components.
+
+Import existing Excel marks sheets.
+
+Validate and manage obtained marks.
+
+Calculate results automatically.
+
+Generate class-specific report cards.
+
+Generate separate student PDFs.
+
+Merge report cards into one PDF.
+
+Export individual PDFs in ZIP format.
+
+Create complete backups.
+
+Restore all application data safely on another computer.
+
+The priority is accuracy, simplicity, reliability and minimum manual work.
+
+
+
+
+
+
+
+UPDATED ACADEMIC AND MARKS MANAGEMENT REQUIREMENTS
+
+1. Common Report Card Structure
+
+All classes must support the following common sections:
+
+Header Fields.
+
+Student Identity Fields.
+
+Scholastic Areas.
+
+Overall Result.
+
+Co-Scholastic Areas.
+
+Discipline.
+
+Other Fields.
+
+Signatures.
+
+These sections must be available in every format (Format 0 to Format 4).
+
+However, subjects, examination terms, components, maximum marks and field visibility must remain independently configurable for each class.
+
+2. Independent Class Configurations
+
+Maintain the existing five report card formats:
+
+Format 0: Common.
+
+Format 1: Nursery.
+
+Format 2: LKG / UKG.
+
+Format 3: STD-I / STD-II.
+
+Format 4: STD-III / STD-IV.
+
+Nursery must have its own independent examination component configuration:
+
+Component
+
+Maximum Marks
+
+Pre. Test
+
+10
+
+Note Book
+
+10
+
+Project
+
+10
+
+SEA
+
+10
+
+Half Yearly
+
+60
+
+Total
+
+100
+
+Other formats must have their own configurable component structures.
+
+Never force Nursery to follow the examination structure of other classes.
+
+All formats must support the common report card sections listed above.
+
+3. Multi-Term Examination Management
+
+The application must support multiple examination terms within one academic session.
+
+Example terms:
+
+Term 1
+
+Term 2
+
+Term 3
+
+Annual Examination
+
+These are examples, not fixed examination names.
+
+The administrator must be able to:
+
+Add examination terms.
+
+Rename examination terms.
+
+Change examination order.
+
+Assign examinations to classes.
+
+Configure components separately for each term.
+
+Set maximum marks for each component.
+
+Configure subject-wise examination components.
+
+Different classes may have different examination structures.
+
+4. Consolidated Marks Sheet – Essential Feature
+
+The application must generate a complete consolidated marks sheet for each class and section.
+
+The consolidated marks sheet must display the marks of every student, subject-wise, term-wise and component-wise.
+
+It must not display only final subject totals.
+
+Example Structure
+
+Illustrative example for one subject:
+
+Student
+
+Term 1 Pre. Test
+
+Term 1 Note Book
+
+Term 1 Project
+
+Term 1 Total
+
+Term 2 Pre. Test
+
+Term 2 Note Book
+
+Term 2 Project
+
+Term 2 Total
+
+Overall Marks
+
+Grade
+
+Student A
+
+8
+
+9
+
+9
+
+26
+
+9
+
+8
+
+10
+
+27
+
+53/60
+
+A+
+
+Student B
+
+7
+
+8
+
+8
+
+23
+
+8
+
+9
+
+8
+
+25
+
+48/60
+
+A
+
+The actual columns must be generated dynamically from the configured examination terms and components.
+
+Consolidated Marks Sheet Requirements
+
+For every student and subject, show:
+
+Each examination term.
+
+Each component within that term.
+
+Maximum marks of each component.
+
+Obtained marks of each component.
+
+Total obtained marks for each term.
+
+Maximum marks for each term.
+
+Overall obtained marks across applicable terms.
+
+Overall maximum marks.
+
+Overall percentage.
+
+Final subject grade.
+
+The application must calculate the final subject total and grade automatically.
+
+Important Calculation Rules
+
+Term totals must be calculated from their components.
+
+Overall subject marks must be calculated from the applicable examination terms.
+
+Maximum marks must be calculated from the configured examination structure.
+
+Grade must be calculated using the configured grading scale.
+
+Examination weightage, if applicable, must be configurable.
+
+Do not assume that all terms have equal weightage.
+
+Do not assume that all classes have the same number of terms.
+
+Missing marks must not automatically become zero.
+
+Absent and exempted marks must be handled separately.
+
+Avoid double-counting components.
+
+The application must allow the administrator to define whether the final subject result is based on the sum of term marks or a configured weighted calculation.
+
+5. Excel Import and Consolidated Marks
+
+Excel import must support the term-wise and component-wise structure.
+
+The application should allow:
+
+Importing an entire class consolidated marks sheet.
+
+Importing individual term marks sheets.
+
+Importing subject-wise marks sheets.
+
+Mapping Excel columns to examination components.
+
+Matching students through unique Student ID or Admission Number.
+
+Validating marks against component maximum marks.
+
+Previewing all imported marks before saving.
+
+After importing, the application must update the relevant student marks records.
+
+Never overwrite existing marks without confirmation.
+
+6. Report Card Integration
+
+The report card must use the same validated marks stored in the database.
+
+For each subject, display the configured term-wise or component-wise breakdown as required by the class report format.
+
+Also display:
+
+Overall subject marks.
+
+Maximum subject marks.
+
+Final subject grade.
+
+The report card must use the same calculation rules as the consolidated marks sheet.
+
+There must never be a discrepancy between marks shown in the consolidated marks sheet and marks shown in the individual report card.
+
+7. Grading Configuration
+
+Use a configurable 8-point grade scale from A+ to E.
+
+The administrator must be able to configure the actual percentage boundaries.
+
+Do not invent or hardcode grade boundaries.
+
+Support configurable grading for:
+
+Individual subject grades.
+
+Overall grade, where applicable.
+
+Different academic configurations if required.
+
+8. Updated Development Priority
+
+Implement the following in order:
+
+Academic sessions and class management.
+
+Subject and component configuration.
+
+Examination term management.
+
+Student master.
+
+Term-wise and component-wise marks database.
+
+Consolidated marks sheet.
+
+Excel import and validation.
+
+Result calculations and grading.
+
+Class-specific report card templates.
+
+Individual and merged PDF generation.
+
+Complete backup and restore.
+
+Final Accuracy Requirement
+
+The consolidated marks sheet is the central academic result record.
+
+The individual report cards and consolidated marks sheet must use the same underlying marks records, examination configurations and calculation logic.
+
+Never maintain separate calculation systems for report cards and consolidated marks sheets.
+
+
+
+
+DEVELOPMENT PROMPT: DOWNLOADABLE EXCEL TEMPLATES AND DATA IMPORT
+
+1. Objective
+
+Create a standard Excel template system for importing student academic data into the Student Report Card Generator.
+
+Users must be able to download a predefined Excel template, fill in the required information, and upload the completed file.
+
+The application must accept only the prescribed template structure to ensure consistent and accurate data entry.
+
+2. Template Types
+
+Provide two separate Excel templates.
+
+A. Scholastic Areas Template
+
+This template will contain student-wise marks for every subject, term and component.
+
+The template must include:
+
+Student ID / Admission No.
+
+Student Name
+
+Class
+
+Section
+
+Roll Number
+
+Academic Session
+
+Subject
+
+Examination / Term
+
+Pre-Test
+
+Note Book
+
+Project
+
+SEA (where applicable)
+
+Half Yearly
+
+Other configured components
+
+Important:
+
+Components must be generated dynamically according to the selected class and examination configuration.
+
+Nursery must have its own component structure.
+
+Do not assume that every class has the same subjects or components.
+
+Include maximum marks for each component in the template or its supporting instructions.
+
+Support multiple terms and examinations.
+
+B. Co-Scholastic Areas and Attendance Template
+
+This template will contain:
+
+Co-Scholastic Areas
+
+Work Education
+
+Art Education
+
+Health & Physical Education
+
+Life Skills
+
+Discipline
+
+Regularity & Punctuality
+
+Sincerity
+
+Behavior & Values
+
+Respectfulness & Rules & Regulations
+
+Other Information
+
+Remarks
+
+Total Working Days
+
+Attend Days
+
+Attendance percentage must be calculated automatically:
+
+Attendance Percentage = (Attend Days / Total Working Days) × 100
+
+Users should enter the actual working days and attended days, not calculate the percentage manually.
+
+3. Download Template Workflow
+
+Select Academic Session.
+
+Select Class.
+
+Select Section.
+
+Select template type:
+
+Scholastic Areas
+
+Co-Scholastic Areas & Attendance
+
+Click Download Excel Template.
+
+The application must generate a template containing the correct subjects, components and fields for the selected class.
+
+Include a separate Instructions worksheet explaining how to fill in the template.
+
+4. Excel Template Design
+
+Each downloaded workbook should contain:
+
+A clearly named data worksheet.
+
+An Instructions worksheet.
+
+Predefined column headings.
+
+Student identifiers.
+
+Proper data validation where possible.
+
+Dropdown lists for configured subjects, terms, grades and other fixed values.
+
+Maximum marks and component information where applicable.
+
+Do not allow users to change the predefined column names or structure.
+
+Use Student ID / Admission No. as the primary matching identifier. Student names and roll numbers should only be used for verification.
+
+5. Upload and Validation Workflow
+
+After filling in the downloaded template, the user uploads it.
+
+The application must:
+
+Identify the template type.
+
+Validate the workbook structure and required column headings.
+
+Check the selected academic session, class and section.
+
+Validate student IDs and match students with existing records.
+
+Check subjects, terms and components.
+
+Validate marks against maximum marks.
+
+Validate grades against the configured grade options.
+
+Validate attendance:
+
+Total Working Days must be greater than zero.
+
+Attend Days cannot exceed Total Working Days.
+
+Negative values are not allowed.
+
+Identify missing values, duplicate records and invalid entries.
+
+Display an import preview before saving.
+
+If the uploaded file has an incorrect template structure, reject it and explain the errors.
+
+6. Import Confirmation
+
+Before importing, display:
+
+Total records found.
+
+Valid records.
+
+Invalid records.
+
+New records.
+
+Existing records that may be updated.
+
+Duplicate records.
+
+Detailed error messages with Excel row numbers.
+
+Provide clear actions:
+
+Import Valid Records
+
+Cancel Import
+
+Do not silently overwrite existing marks or attendance. Ask for confirmation when existing records will be updated.
+
+7. Data Storage
+
+Store the imported data in the existing IndexedDB database.
+
+All imported records must be linked to the correct:
+
+Student
+
+Academic Session
+
+Class
+
+Section
+
+Subject
+
+Examination / Term
+
+Component
+
+Store attendance as total_working_days and attend_days. Calculate the attendance percentage from these values instead of treating the percentage as the original data.
+
+Use the same stored data and calculation logic for individual report cards and consolidated marks sheets.
+
+8. Import History
+
+Maintain an import history containing:
+
+Import ID
+
+Uploaded filename
+
+Template type
+
+Academic Session
+
+Class and Section
+
+Import date
+
+Total records
+
+Successful records
+
+Failed records
+
+Import status
+
+Provide a way to review previous imports.
+
+9. Important Rules
+
+Users must download the application-generated template before importing.
+
+Do not require users to manually map columns.
+
+Do not rely on student names for record matching.
+
+Do not assume all classes have identical subjects or components.
+
+Do not treat blank marks as zero.
+
+Preserve missing, absent, exempted and zero-mark statuses separately.
+
+Do not silently overwrite existing data.
+
+Validate everything before saving.
+
+Keep the Excel template simple and easy for school staff to fill in.
+
+10. Expected Result
+
+The complete process should be:
+
+Select Class → Download Excel Template → Fill in Data → Upload Excel → Validate → Preview → Confirm Import → Save to Database
+
+The system should generate class-specific Excel templates automatically using the application's existing academic configuration.
+
+

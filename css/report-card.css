@@ -1,0 +1,257 @@
+/* A4 Report Card Live Preview Styling — Sister Nivedita Model School */
+
+.rc-preview-viewport {
+  background: #e2e8f0;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.rc-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 12mm 14mm;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+  font-family: 'Public Sans', 'Segoe UI', Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.38;
+  display: flex;
+  flex-direction: column;
+}
+
+.rc-outer-frame {
+  border: 2px solid #1e3a8a;
+  padding: 10px 12px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.rc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #1e3a8a;
+}
+
+.rc-logo {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.rc-header-center {
+  flex: 1;
+  text-align: center;
+}
+
+.rc-school-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e3a8a;
+  letter-spacing: 0.03em;
+}
+
+.rc-school-meta {
+  font-size: 10.5px;
+  color: #334155;
+  margin-top: 2px;
+}
+
+.rc-report-banner {
+  margin: 8px 0;
+  background: #1e3a8a;
+  color: #ffffff;
+  text-align: center;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.rc-student-block {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #94a3b8;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+}
+
+.rc-student-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+
+.rc-info-line {
+  display: flex;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+.rc-info-label {
+  font-weight: 700;
+  color: #1e3a8a;
+  min-width: 96px;
+}
+
+.rc-info-val {
+  color: #0f172a;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.rc-student-photo {
+  width: 66px;
+  height: 80px;
+  border: 1px solid #94a3b8;
+  object-fit: cover;
+  background: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: #64748b;
+  text-align: center;
+}
+
+.rc-section-title {
+  background: #eff6ff;
+  border: 1px solid #1e3a8a;
+  border-bottom: none;
+  color: #1e3a8a;
+  font-weight: 700;
+  font-size: 10.5px;
+  padding: 4px 8px;
+  letter-spacing: 0.02em;
+}
+
+.rc-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 10px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-table th,
+.rc-table td {
+  border: 1px solid #64748b;
+  padding: 4px 6px;
+}
+
+.rc-table thead th {
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rc-table td.subj-col {
+  text-align: left;
+  font-weight: 600;
+}
+
+.rc-table td.num-col {
+  text-align: center;
+}
+
+.rc-overall-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid #1e3a8a;
+  margin-bottom: 10px;
+  background: #eff6ff;
+}
+
+.rc-overall-cell {
+  padding: 6px 8px;
+  border-right: 1px solid #93c5fd;
+  text-align: center;
+}
+
+.rc-overall-cell:last-child {
+  border-right: none;
+}
+
+.rc-overall-label {
+  font-size: 9.5px;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
+.rc-overall-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rc-other-box {
+  border: 1px solid #64748b;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rc-signatures {
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.rc-sig-block {
+  text-align: center;
+  min-width: 140px;
+}
+
+.rc-sig-img {
+  height: 36px;
+  max-width: 130px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 4px;
+}
+
+.rc-sig-line {
+  border-top: 1px solid #334155;
+  padding-top: 4px;
+  font-weight: 600;
+  font-size: 10.5px;
+  color: #1e3a8a;
+}
+
+.rc-legend {
+  margin-top: 10px;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 5px;
+  font-size: 9px;
+  color: #475569;
+  text-align: center;
+}

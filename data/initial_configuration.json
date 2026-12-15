@@ -1,0 +1,299 @@
+{
+  "appVersion": "1.0.0",
+  "schemaVersion": 2,
+  "schoolSettings": {
+    "id": "default",
+    "schoolName": "SISTER NIVEDITA MODEL SCHOOL",
+    "schoolAddress": "14, Vivekananda Sarani, Kolkata - 700078, West Bengal",
+    "mobileNumber": "+91 98300 41250",
+    "emailAddress": "office@snmschool.edu.in",
+    "reportCardTitle": "PROGRESS REPORT CARD",
+    "defaultExamTitle": "ANNUAL EXAMINATION (100 MARKS)",
+    "logoDataUrl": "",
+    "classTeacherSignatureDataUrl": "",
+    "principalSignatureDataUrl": "",
+    "classTeacherLabel": "Class Teacher",
+    "principalLabel": "Principal",
+    "backupReminderDays": 7,
+    "calculationMode": "sum",
+    "excludeExemptedFromMax": true,
+    "passRuleEnabled": false,
+    "passPercentage": 33,
+    "decimalPlaces": 2
+  },
+  "academicSessions": [
+    {
+      "id": "sess_2026_2027",
+      "name": "2026-2027",
+      "startDate": "2026-04-01",
+      "endDate": "2027-03-31",
+      "isActive": true,
+      "order": 1
+    },
+    {
+      "id": "sess_2027_2028",
+      "name": "2027-2028",
+      "startDate": "2027-04-01",
+      "endDate": "2028-03-31",
+      "isActive": false,
+      "order": 2
+    }
+  ],
+  "classes": [
+    { "id": "cls_nursery", "name": "Nursery", "code": "NUR", "order": 1, "formatId": "fmt_1_nursery" },
+    { "id": "cls_lkg", "name": "LKG", "code": "LKG", "order": 2, "formatId": "fmt_2_lkg_ukg" },
+    { "id": "cls_ukg", "name": "UKG", "code": "UKG", "order": 3, "formatId": "fmt_2_lkg_ukg" },
+    { "id": "cls_std1", "name": "STD-I", "code": "STD1", "order": 4, "formatId": "fmt_3_std1_2" },
+    { "id": "cls_std2", "name": "STD-II", "code": "STD2", "order": 5, "formatId": "fmt_3_std1_2" },
+    { "id": "cls_std3", "name": "STD-III", "code": "STD3", "order": 6, "formatId": "fmt_4_std3_4" },
+    { "id": "cls_std4", "name": "STD-IV", "code": "STD4", "order": 7, "formatId": "fmt_4_std3_4" }
+  ],
+  "sections": [
+    { "id": "sec_nursery_a", "classId": "cls_nursery", "name": "A", "order": 1 },
+    { "id": "sec_nursery_b", "classId": "cls_nursery", "name": "B", "order": 2 },
+    { "id": "sec_lkg_a", "classId": "cls_lkg", "name": "A", "order": 1 },
+    { "id": "sec_lkg_b", "classId": "cls_lkg", "name": "B", "order": 2 },
+    { "id": "sec_ukg_a", "classId": "cls_ukg", "name": "A", "order": 1 },
+    { "id": "sec_ukg_b", "classId": "cls_ukg", "name": "B", "order": 2 },
+    { "id": "sec_std1_a", "classId": "cls_std1", "name": "A", "order": 1 },
+    { "id": "sec_std1_b", "classId": "cls_std1", "name": "B", "order": 2 },
+    { "id": "sec_std2_a", "classId": "cls_std2", "name": "A", "order": 1 },
+    { "id": "sec_std2_b", "classId": "cls_std2", "name": "B", "order": 2 },
+    { "id": "sec_std3_a", "classId": "cls_std3", "name": "A", "order": 1 },
+    { "id": "sec_std3_b", "classId": "cls_std3", "name": "B", "order": 2 },
+    { "id": "sec_std4_a", "classId": "cls_std4", "name": "A", "order": 1 },
+    { "id": "sec_std4_b", "classId": "cls_std4", "name": "B", "order": 2 }
+  ],
+  "subjects": [
+    { "id": "sub_bengali", "name": "BENGALI", "code": "BEN", "order": 1 },
+    { "id": "sub_english", "name": "ENGLISH", "code": "ENG", "order": 2 },
+    { "id": "sub_eng_lang", "name": "ENGLISH LANGUAGE", "code": "ENL", "order": 3 },
+    { "id": "sub_math", "name": "MATHEMATICS", "code": "MAT", "order": 4 },
+    { "id": "sub_evs", "name": "EVS", "code": "EVS", "order": 5 },
+    { "id": "sub_sst", "name": "SOCIAL STUDIES (SST)", "code": "SST", "order": 6 },
+    { "id": "sub_gk", "name": "GK", "code": "GK", "order": 7 },
+    { "id": "sub_hindi", "name": "HINDI", "code": "HIN", "order": 8 }
+  ],
+  "classSubjectMap": {
+    "cls_nursery": ["sub_bengali", "sub_english", "sub_math"],
+    "cls_lkg": ["sub_bengali", "sub_english", "sub_math", "sub_evs", "sub_gk"],
+    "cls_ukg": ["sub_bengali", "sub_english", "sub_math", "sub_evs", "sub_gk"],
+    "cls_std1": ["sub_bengali", "sub_english", "sub_eng_lang", "sub_math", "sub_evs", "sub_gk", "sub_hindi"],
+    "cls_std2": ["sub_bengali", "sub_english", "sub_eng_lang", "sub_math", "sub_evs", "sub_gk", "sub_hindi"],
+    "cls_std3": ["sub_bengali", "sub_english", "sub_eng_lang", "sub_math", "sub_evs", "sub_sst", "sub_gk", "sub_hindi"],
+    "cls_std4": ["sub_bengali", "sub_english", "sub_eng_lang", "sub_math", "sub_evs", "sub_sst", "sub_gk", "sub_hindi"]
+  },
+  "examinations": [
+    {
+      "id": "exam_annual",
+      "name": "Annual Examination",
+      "shortName": "Annual",
+      "reportTitle": "ANNUAL EXAMINATION (100 MARKS)",
+      "order": 1,
+      "weightage": 100,
+      "isActive": true,
+      "classIds": ["cls_nursery", "cls_lkg", "cls_ukg", "cls_std1", "cls_std2", "cls_std3", "cls_std4"]
+    },
+    {
+      "id": "exam_term1",
+      "name": "Term 1",
+      "shortName": "Term 1",
+      "reportTitle": "TERM 1 EXAMINATION",
+      "order": 2,
+      "weightage": 50,
+      "isActive": false,
+      "classIds": []
+    }
+  ],
+  "components": [
+    { "id": "comp_pretest", "name": "Pre. Test", "shortName": "Pre. Test", "defaultMaxMarks": 10, "order": 1 },
+    { "id": "comp_notebook", "name": "Note Book", "shortName": "Note Book", "defaultMaxMarks": 5, "order": 2 },
+    { "id": "comp_project", "name": "Project", "shortName": "Project", "defaultMaxMarks": 5, "order": 3 },
+    { "id": "comp_sea", "name": "SEA", "shortName": "SEA", "defaultMaxMarks": 10, "order": 4 },
+    { "id": "comp_halfyearly", "name": "Half Yearly", "shortName": "Half Yearly", "defaultMaxMarks": 80, "order": 5 }
+  ],
+  "nurseryComponentTemplate": [
+    { "componentId": "comp_pretest", "maxMarks": 10, "order": 1 },
+    { "componentId": "comp_notebook", "maxMarks": 10, "order": 2 },
+    { "componentId": "comp_project", "maxMarks": 10, "order": 3 },
+    { "componentId": "comp_sea", "maxMarks": 10, "order": 4 },
+    { "componentId": "comp_halfyearly", "maxMarks": 60, "order": 5 }
+  ],
+  "standardComponentTemplate": [
+    { "componentId": "comp_pretest", "maxMarks": 10, "order": 1 },
+    { "componentId": "comp_notebook", "maxMarks": 5, "order": 2 },
+    { "componentId": "comp_project", "maxMarks": 5, "order": 3 },
+    { "componentId": "comp_halfyearly", "maxMarks": 80, "order": 4 }
+  ],
+  "reportFormats": [
+    {
+      "id": "fmt_0_common",
+      "code": "Format 0",
+      "name": "Format 0 — COMMON (Base Foundation)",
+      "parentFormatId": null,
+      "description": "Common foundation format containing Header, Student Identity, Scholastic Area (Bengali, English, Mathematics), Overall Result, Co-Scholastic Areas, Discipline, Other Fields, and Signatures.",
+      "classIds": [],
+      "examTitle": "ANNUAL EXAMINATION (100 MARKS)",
+      "orientation": "portrait",
+      "showTermBreakdown": true,
+      "order": 0,
+      "sections": {
+        "header": true,
+        "schoolLogo": true,
+        "studentIdentity": true,
+        "studentPhoto": true,
+        "scholasticArea": true,
+        "overallResult": true,
+        "rank": true,
+        "coScholastic": true,
+        "discipline": true,
+        "attendance": true,
+        "remarks": true,
+        "issueDate": true,
+        "signatures": true,
+        "gradingLegend": true
+      }
+    },
+    {
+      "id": "fmt_1_nursery",
+      "code": "Format 1",
+      "name": "Format 1 — NURSERY",
+      "parentFormatId": "fmt_0_common",
+      "description": "Based on Format 0. Independent Nursery component structure including SEA (Pre. Test 10, Note Book 10, Project 10, SEA 10, Half Yearly 60 = 100).",
+      "classIds": ["cls_nursery"],
+      "examTitle": "ANNUAL EXAMINATION (100 MARKS)",
+      "orientation": "portrait",
+      "showTermBreakdown": true,
+      "order": 1,
+      "sections": {
+        "header": true,
+        "schoolLogo": true,
+        "studentIdentity": true,
+        "studentPhoto": true,
+        "scholasticArea": true,
+        "overallResult": true,
+        "rank": false,
+        "coScholastic": true,
+        "discipline": true,
+        "attendance": true,
+        "remarks": true,
+        "issueDate": true,
+        "signatures": true,
+        "gradingLegend": true
+      }
+    },
+    {
+      "id": "fmt_2_lkg_ukg",
+      "code": "Format 2",
+      "name": "Format 2 — LKG / UKG",
+      "parentFormatId": "fmt_0_common",
+      "description": "Based on Format 0. Adds EVS and GK subjects with standard 10/5/5/80 component marks.",
+      "classIds": ["cls_lkg", "cls_ukg"],
+      "examTitle": "ANNUAL EXAMINATION (100 MARKS)",
+      "orientation": "portrait",
+      "showTermBreakdown": true,
+      "order": 2,
+      "sections": {
+        "header": true,
+        "schoolLogo": true,
+        "studentIdentity": true,
+        "studentPhoto": true,
+        "scholasticArea": true,
+        "overallResult": true,
+        "rank": true,
+        "coScholastic": true,
+        "discipline": true,
+        "attendance": true,
+        "remarks": true,
+        "issueDate": true,
+        "signatures": true,
+        "gradingLegend": true
+      }
+    },
+    {
+      "id": "fmt_3_std1_2",
+      "code": "Format 3",
+      "name": "Format 3 — STD-I / STD-II",
+      "parentFormatId": "fmt_2_lkg_ukg",
+      "description": "Based on Format 2. Adds English Language and Hindi subjects.",
+      "classIds": ["cls_std1", "cls_std2"],
+      "examTitle": "ANNUAL EXAMINATION (100 MARKS)",
+      "orientation": "portrait",
+      "showTermBreakdown": true,
+      "order": 3,
+      "sections": {
+        "header": true,
+        "schoolLogo": true,
+        "studentIdentity": true,
+        "studentPhoto": true,
+        "scholasticArea": true,
+        "overallResult": true,
+        "rank": true,
+        "coScholastic": true,
+        "discipline": true,
+        "attendance": true,
+        "remarks": true,
+        "issueDate": true,
+        "signatures": true,
+        "gradingLegend": true
+      }
+    },
+    {
+      "id": "fmt_4_std3_4",
+      "code": "Format 4",
+      "name": "Format 4 — STD-III / STD-IV",
+      "parentFormatId": "fmt_3_std1_2",
+      "description": "Based on Format 3. Adds Social Studies (SST) with full marks, grading, rank, co-scholastic, discipline, attendance, and remarks.",
+      "classIds": ["cls_std3", "cls_std4"],
+      "examTitle": "ANNUAL EXAMINATION (100 MARKS)",
+      "orientation": "portrait",
+      "showTermBreakdown": true,
+      "order": 4,
+      "sections": {
+        "header": true,
+        "schoolLogo": true,
+        "studentIdentity": true,
+        "studentPhoto": true,
+        "scholasticArea": true,
+        "overallResult": true,
+        "rank": true,
+        "coScholastic": true,
+        "discipline": true,
+        "attendance": true,
+        "remarks": true,
+        "issueDate": true,
+        "signatures": true,
+        "gradingLegend": true
+      }
+    }
+  ],
+  "reportFields": [
+    { "id": "rf_coschol_work", "group": "coScholastic", "name": "Work Education", "scale": ["A", "B", "C"], "order": 1, "active": true },
+    { "id": "rf_coschol_art", "group": "coScholastic", "name": "Art Education", "scale": ["A", "B", "C"], "order": 2, "active": true },
+    { "id": "rf_coschol_health", "group": "coScholastic", "name": "Health & Physical Education", "scale": ["A", "B", "C"], "order": 3, "active": true },
+    { "id": "rf_coschol_life", "group": "coScholastic", "name": "Life Skills", "scale": ["A", "B", "C"], "order": 4, "active": true },
+    { "id": "rf_disc_reg", "group": "discipline", "name": "Regularity & Punctuality", "scale": ["A", "B", "C"], "order": 1, "active": true },
+    { "id": "rf_disc_sinc", "group": "discipline", "name": "Sincerity", "scale": ["A", "B", "C"], "order": 2, "active": true },
+    { "id": "rf_disc_behav", "group": "discipline", "name": "Behavior & Values", "scale": ["A", "B", "C"], "order": 3, "active": true },
+    { "id": "rf_disc_rules", "group": "discipline", "name": "Respectfulness & Rules & Regulations", "scale": ["A", "B", "C"], "order": 4, "active": true }
+  ],
+  "gradingScales": [
+    {
+      "id": "gs_default_8pt",
+      "name": "Standard 8-Point Scale (A+ to E)",
+      "isDefault": true,
+      "classIds": [],
+      "confirmedByAdmin": false,
+      "bands": [
+        { "grade": "A+", "minPercent": 90, "maxPercent": 100, "order": 1, "description": "Outstanding" },
+        { "grade": "A", "minPercent": 80, "maxPercent": 89.99, "order": 2, "description": "Excellent" },
+        { "grade": "B+", "minPercent": 70, "maxPercent": 79.99, "order": 3, "description": "Very Good" },
+        { "grade": "B", "minPercent": 60, "maxPercent": 69.99, "order": 4, "description": "Good" },
+        { "grade": "C+", "minPercent": 50, "maxPercent": 59.99, "order": 5, "description": "Above Average" },
+        { "grade": "C", "minPercent": 40, "maxPercent": 49.99, "order": 6, "description": "Average" },
+        { "grade": "D", "minPercent": 33, "maxPercent": 39.99, "order": 7, "description": "Needs Improvement" },
+        { "grade": "E", "minPercent": 0, "maxPercent": 32.99, "order": 8, "description": "Unsatisfactory" }
+      ]
+    }
+  ]
+}

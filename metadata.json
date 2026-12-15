@@ -1,0 +1,6 @@
+{
+  "name": "Sister Nivedita Model School — Report Card Generator",
+  "description": "Offline-first Vanilla JS Student Report Card Generator with IndexedDB storage, configurable class formats, Excel template import, consolidated marks sheets, jsPDF/pdf-lib PDF exports, and SHA-256 verified ZIP backup & restore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
