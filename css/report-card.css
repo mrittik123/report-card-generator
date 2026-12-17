@@ -1,6 +1,5 @@
 /* A4 Report Card Live Preview — Sister Nivedita Model School
-   Modern, readable, overflow-safe. Sizes are chosen to match the PDF
-   (1pt = 1.333px), so what you see here is what prints. */
+   Modern, readable, overflow-safe. Proportions match jsPDF A4 Portrait output. */
 
 :root {
   --rc-navy: #1e3a8a;
@@ -32,12 +31,12 @@
   min-height: 297mm;
   background: #ffffff;
   color: var(--rc-ink);
-  padding: 12mm;
+  padding: 10mm;
   border: 1px solid var(--rc-line-soft);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
   font-family: "Public Sans", "Inter", "Segoe UI", Arial, sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.35;
   display: flex;
   flex-direction: column;
 }
@@ -49,12 +48,12 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 5mm 4mm;
+  gap: 10px;
+  padding: 4.5mm 4mm;
   border: 2px solid var(--rc-navy);
   outline: 1px solid var(--rc-navy);
   outline-offset: -5px;
-  overflow: hidden; /* nothing can ever cross the border */
+  overflow: hidden;
 }
 
 /* ---------- Header ---------- */
@@ -64,13 +63,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
   border-bottom: 2px solid var(--rc-navy);
 }
 
 .rc-logo {
-  width: 68px;
-  height: 68px;
+  width: 62px;
+  height: 62px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -83,7 +82,7 @@
 
 .rc-school-name {
   margin: 0;
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 800;
   line-height: 1.2;
   color: var(--rc-navy);
@@ -92,8 +91,8 @@
 }
 
 .rc-school-meta {
-  margin-top: 3px;
-  font-size: 12.5px;
+  margin-top: 2px;
+  font-size: 12px;
   color: var(--rc-muted);
 }
 
@@ -101,8 +100,8 @@
   background: var(--rc-navy);
   color: #ffffff;
   text-align: center;
-  padding: 7px 12px;
-  font-size: 15px;
+  padding: 6px 12px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -116,7 +115,7 @@
   justify-content: space-between;
   align-items: stretch;
   gap: 14px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   background: var(--rc-zebra);
   border: 1px solid var(--rc-line);
   border-left: 4px solid var(--rc-navy);
@@ -127,19 +126,19 @@
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 20px;
+  gap: 5px 20px;
 }
 
 .rc-info-line {
   display: flex;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12.5px;
   min-width: 0;
 }
 
 .rc-info-label {
   flex-shrink: 0;
-  min-width: 108px;
+  min-width: 102px;
   font-weight: 700;
   color: var(--rc-navy);
 }
@@ -154,8 +153,8 @@
 .rc-student-photo {
   box-sizing: border-box;
   flex-shrink: 0;
-  width: 76px;
-  height: 92px;
+  width: 72px;
+  height: 86px;
   border: 1px solid var(--rc-line);
   background: #ffffff;
   object-fit: cover;
@@ -170,13 +169,13 @@
 /* ---------- Section titles ---------- */
 
 .rc-section-title {
-  margin-bottom: -12px; /* sits flush on top of the table below */
-  padding: 6px 10px;
+  margin-bottom: -10px;
+  padding: 5px 10px;
   background: var(--rc-navy-soft);
   border: 1px solid var(--rc-navy);
   border-bottom: none;
   color: var(--rc-navy);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
 }
@@ -192,27 +191,43 @@
 .rc-table {
   width: 100%;
   max-width: 100%;
-  table-layout: fixed; /* widths come from <colgroup>, never from content */
+  table-layout: fixed;
   border-collapse: collapse;
   margin-bottom: 0;
-  font-size: 13px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+.rc-table.rc-table-dense {
+  font-size: 10.5px;
 }
 
 .rc-table th,
 .rc-table td {
   border: 1px solid var(--rc-line);
-  padding: 6px 4px;
+  padding: 5px 3px;
   text-align: center;
   vertical-align: middle;
-  line-height: 1.25;
+  line-height: 1.22;
   overflow-wrap: anywhere;
+}
+
+.rc-table.rc-table-dense th,
+.rc-table.rc-table-dense td {
+  padding: 4.5px 2px;
 }
 
 .rc-table thead th {
   background: var(--rc-head-bg);
   color: var(--rc-navy);
   font-weight: 700;
+}
+
+.rc-table thead th.rc-th-group {
+  background: #bfdbfe;
+  color: var(--rc-navy);
+  font-size: 11px;
+  letter-spacing: 0.03em;
 }
 
 .rc-table tbody tr:nth-child(even) td {
@@ -222,26 +237,16 @@
 .rc-table td.subj-col {
   text-align: left;
   font-weight: 600;
-  padding-left: 8px;
+  padding-left: 6px;
 }
 
 .rc-table td.num-col {
   text-align: center;
 }
 
-/* Single-exam table has no colgroup: give the subject column room */
-.rc-table-wrap > .rc-table th:first-child {
-  width: auto;
-}
-
-/* Small side-by-side tables (co-scholastic / discipline) */
-.rc-two-col .rc-table th:first-child {
-  width: auto;
-}
-
-.rc-two-col .rc-table thead th:first-child {
-  text-align: left;
-  padding-left: 8px;
+.rc-table td.tot-col {
+  background: var(--rc-total-bg);
+  font-weight: 700;
 }
 
 /* ---------- Overall result strip ---------- */
@@ -254,7 +259,7 @@
 }
 
 .rc-overall-cell {
-  padding: 8px 6px;
+  padding: 7px 6px;
   border-right: 1px solid #93c5fd;
   text-align: center;
   min-width: 0;
@@ -265,7 +270,7 @@
 }
 
 .rc-overall-label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--rc-navy);
   letter-spacing: 0.04em;
@@ -273,7 +278,7 @@
 
 .rc-overall-val {
   margin-top: 2px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--rc-ink);
   font-variant-numeric: tabular-nums;
@@ -284,27 +289,65 @@
 .rc-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   align-items: start;
 }
 
-/* ---------- Attendance / remarks / issue date ---------- */
+/* ---------- Class Teacher Remarks (Dedicated Section) ---------- */
 
-.rc-other-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px 12px;
+.rc-remarks-box {
   border: 1px solid var(--rc-line);
   border-left: 4px solid var(--rc-navy);
   background: #ffffff;
+  padding: 7px 10px;
+}
+
+.rc-remarks-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--rc-navy);
+  letter-spacing: 0.03em;
+  margin-bottom: 4px;
+}
+
+.rc-remarks-text {
+  font-size: 12.5px;
+  color: var(--rc-ink);
+  line-height: 1.4;
+}
+
+.rc-remarks-handwrite {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 36px;
+  padding-top: 14px;
+}
+
+.rc-remarks-rule {
+  border-bottom: 1px dashed var(--rc-line-soft);
+  height: 1px;
+  width: 100%;
+}
+
+/* ---------- Parallel Attendance & Issue Date Bar ---------- */
+
+.rc-att-issue-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 7px 12px;
+  border: 1px solid var(--rc-line);
+  background: var(--rc-zebra);
+  font-size: 12.5px;
 }
 
 /* ---------- Signatures ---------- */
 
 .rc-signatures {
   margin-top: auto;
-  padding-top: 28px;
+  padding-top: 24px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -318,7 +361,7 @@
 
 .rc-sig-img {
   display: block;
-  height: 40px;
+  height: 38px;
   max-width: 150px;
   margin: 0 auto 4px;
   object-fit: contain;
@@ -327,7 +370,7 @@
 .rc-sig-line {
   padding-top: 5px;
   border-top: 1px solid #334155;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--rc-navy);
 }
@@ -335,46 +378,11 @@
 /* ---------- Grading legend ---------- */
 
 .rc-legend {
-  padding-top: 6px;
+  padding-top: 5px;
   border-top: 1px solid var(--rc-line-soft);
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--rc-muted);
   text-align: center;
-}
-
-.rc-consolidated thead th {
-  border-color: #64748b;
-}
-
-.rc-consolidated th.th-subject,
-.rc-consolidated th.th-term,
-.rc-consolidated th.th-tail {
-  background: var(--rc-navy);
-  color: #ffffff;
-  letter-spacing: 0.03em;
-}
-/* .rc-consolidated th.th-subject {
-  text-align: left;
-  padding-left: 8px;
-} */
-
-.rc-consolidated th.th-comp {
-  background: var(--rc-head-bg);
-  color: var(--rc-navy);
-  font-weight: 700;
-}
-.rc-consolidated th.th-total {
-  background: #bfdbfe;
-  color: var(--rc-navy);
-  font-weight: 800;
-}
-
-.rc-consolidated td.total-col {
-  background: var(--rc-total-bg) !important;
-  font-weight: 700;
-}
-.rc-consolidated td.tail-col {
-  font-weight: 700;
 }
 
 /* ---------- Print ---------- */

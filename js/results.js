@@ -100,8 +100,29 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
       markMap.set(m.id, m);
     }
   }
-  const gradeMap = new Map(allGrades.filter((g) => g.sessionId === sessionId).map((g) => [g.studentId, g]));
-  const attMap = new Map(allAttendance.filter((a) => a.sessionId === sessionId).map((a) => [a.studentId, a]));
+
+  // Exam-wise grade & attendance maps (plus legacy session-only fallback)
+  const gradeByStudentExam = new Map();
+  const legacyGradeByStudent = new Map();
+  for (const g of allGrades) {
+    if (g.sessionId !== sessionId) continue;
+    if (g.examId) {
+      gradeByStudentExam.set(`${g.studentId}__${g.examId}`, g);
+    } else {
+      legacyGradeByStudent.set(g.studentId, g);
+    }
+  }
+
+  const attByStudentExam = new Map();
+  const legacyAttByStudent = new Map();
+  for (const a of allAttendance) {
+    if (a.sessionId !== sessionId) continue;
+    if (a.examId) {
+      attByStudentExam.set(`${a.studentId}__${a.examId}`, a);
+    } else {
+      legacyAttByStudent.set(a.studentId, a);
+    }
+  }
 
   const studentResults = students.map((st) => {
     const missingItems = [];
@@ -244,12 +265,39 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
     const grandGrade =
       grandExactPercent !== null ? computeGradeFromExactPercent(grandExactPercent, gradingScale) : '—';
 
-    const gradeRec = gradeMap.get(st.studentId) || null;
-    const attRec = attMap.get(st.studentId) || null;
+    // Exam-wise Co-Scholastic, Discipline, Remarks & Attendance resolution
+    const coScholasticByExam = {};
+    let resolvedRemarks = '';
+    let sumWorkingDays = 0;
+    let sumAttendDays = 0;
+    let hasAtt = false;
+
+    for (const ex of exams) {
+      const gRec =
+        gradeByStudentExam.get(`${st.studentId}__${ex.id}`) ||
+        legacyGradeByStudent.get(st.studentId) ||
+        null;
+      coScholasticByExam[ex.id] = gRec?.grades || {};
+      if (gRec?.remarks && gRec.remarks.trim()) {
+        resolvedRemarks = gRec.remarks.trim();
+      }
+
+      const aRec =
+        attByStudentExam.get(`${st.studentId}__${ex.id}`) ||
+        (ex.id === exams[0]?.id ? legacyAttByStudent.get(st.studentId) : null) ||
+        null;
+      if (aRec && Number(aRec.totalWorkingDays) > 0) {
+        sumWorkingDays += Number(aRec.totalWorkingDays);
+        sumAttendDays += Number(aRec.attendDays) || 0;
+        hasAtt = true;
+      }
+    }
+
+    const primaryGrades =
+      (exams.length > 0 ? coScholasticByExam[exams[exams.length - 1].id] : null) ||
+      {};
     const attendancePercent =
-      attRec && attRec.totalWorkingDays > 0
-        ? (Number(attRec.attendDays) / Number(attRec.totalWorkingDays)) * 100
-        : null;
+      hasAtt && sumWorkingDays > 0 ? (sumAttendDays / sumWorkingDays) * 100 : null;
 
     let passStatus = null;
     if (settings?.passRuleEnabled && grandExactPercent !== null && hasCompleteMarks) {
@@ -272,13 +320,13 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
       hasCompleteMarks,
       missingItems,
       isReadyForFinalPdf: hasCompleteMarks && !(!st.name || !st.fatherName || !st.rollNumber),
-      coScholasticGrades: gradeRec?.grades || {},
-      remarks: gradeRec?.remarks || '',
-      issueDate: gradeRec?.issueDate || '',
-      attendance: attRec
+      coScholasticByExam,
+      coScholasticGrades: primaryGrades,
+      remarks: resolvedRemarks,
+      attendance: hasAtt
         ? {
-            totalWorkingDays: attRec.totalWorkingDays,
-            attendDays: attRec.attendDays,
+            totalWorkingDays: sumWorkingDays,
+            attendDays: sumAttendDays,
             exactPercent: attendancePercent,
             displayPercent: attendancePercent !== null ? formatPercent(attendancePercent, 2) : '—',
           }
@@ -286,7 +334,7 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
     };
   });
 
-  // Compute ranks ONLY when eligible students have complete marks in the class/section
+  // Compute ranks ONLY when all students in the scope have complete marks
   const eligibleForRank = studentResults.filter((r) => r.hasCompleteMarks && r.grandExactPercent !== null);
   if (eligibleForRank.length > 0 && eligibleForRank.length === studentResults.length) {
     const sortedForRank = [...eligibleForRank].sort((a, b) => {
@@ -424,9 +472,26 @@ export async function renderConsolidatedModule(container, appContext) {
   });
 }
 
+function getSubjectOverallConfiguredMax(data, subjectId) {
+  if (data.settings?.calculationMode === 'weighted' && data.exams.length > 1) {
+    return roundNumber(
+      data.exams.reduce((s, ex) => s + (Number(ex.weightage) || 0), 0) || 100,
+      2
+    );
+  }
+  let total = 0;
+  for (const ex of data.exams) {
+    const comps = data.scByExamSubject.get(`${ex.id}__${subjectId}`) || [];
+    total += comps.reduce((s, c) => s + (Number(c.maxMarks) || 0), 0);
+  }
+  return roundNumber(total, 2);
+}
+
 function renderSubjectDetailTable(data, subjectId) {
   const subject = data.subjects.find((s) => s.id === subjectId);
   if (!subject) return `<div class="empty-state"><h3>No Subjects Configured</h3><p>Assign subjects to this class in Academic Setup.</p></div>`;
+
+  const overallMax = getSubjectOverallConfiguredMax(data, subject.id);
 
   const termHeadersTop = data.exams
     .map((ex) => {
@@ -464,7 +529,7 @@ function renderSubjectDetailTable(data, subjectId) {
             <th rowspan="2">Student ID</th>
             <th rowspan="2">Student Name</th>
             ${termHeadersTop}
-            <th rowspan="2" class="num">Overall Marks</th>
+            <th rowspan="2" class="num">Overall Marks<br><span class="text-muted" style="font-weight:400;">(${overallMax})</span></th>
             <th rowspan="2" class="num">Exact %</th>
             <th rowspan="2" class="center">Final Grade</th>
           </tr>
@@ -479,7 +544,8 @@ function renderSubjectDetailTable(data, subjectId) {
                   const compCells = tr.components
                     .map((c) => `<td class="center text-mono">${escapeHtml(c.display)}</td>`)
                     .join('');
-                  return `${compCells}<td class="num text-mono" style="background:#f8fafc;"><strong>${tr.obtained} / ${tr.max}</strong></td>`;
+                  const termHasAllMissing = tr.missingCount === tr.components.length && tr.components.length > 0;
+                  return `${compCells}<td class="num text-mono" style="background:#f8fafc;"><strong>${termHasAllMissing ? '—' : tr.obtained}</strong></td>`;
                 })
                 .join('');
               return `
@@ -488,7 +554,7 @@ function renderSubjectDetailTable(data, subjectId) {
                   <td class="text-mono">${escapeHtml(sr.student.studentId)}</td>
                   <td><strong>${escapeHtml(sr.student.name)}</strong></td>
                   ${termCells}
-                  <td class="num text-mono"><strong>${subRes?.obtained !== null ? `${subRes.obtained} / ${subRes.max}` : '—'}</strong></td>
+                  <td class="num text-mono"><strong>${subRes?.obtained !== null ? subRes.obtained : '—'}</strong></td>
                   <td class="num text-mono">${escapeHtml(subRes?.displayPercent || '—')}</td>
                   <td class="center text-mono"><strong>${escapeHtml(subRes?.grade || '—')}</strong></td>
                 </tr>`;
@@ -501,6 +567,7 @@ function renderSubjectDetailTable(data, subjectId) {
 }
 
 function renderClassSummaryTable(data) {
+  const sampleGrandMax = data.studentResults[0]?.grandMax || '';
   return `
     <div class="table-wrap">
       <table class="data-table compact bordered">
@@ -509,7 +576,7 @@ function renderClassSummaryTable(data) {
             <th>Roll</th>
             <th>Student Name</th>
             ${data.subjects.map((s) => `<th class="center">${escapeHtml(s.code || s.name)}</th>`).join('')}
-            <th class="num">Grand Total</th>
+            <th class="num">Grand Total${sampleGrandMax ? ` (${sampleGrandMax})` : ''}</th>
             <th class="num">Overall %</th>
             <th class="center">Grade</th>
             <th class="center">Rank</th>
@@ -527,10 +594,10 @@ function renderClassSummaryTable(data) {
               ${sr.subjects
                 .map(
                   (sub) =>
-                    `<td class="center text-mono">${sub.obtained !== null ? `${sub.obtained}/${sub.max}` : '—'} <span class="text-muted">(${escapeHtml(sub.grade)})</span></td>`
+                    `<td class="center text-mono">${sub.obtained !== null ? `${sub.obtained}` : '—'} <span class="text-muted">(${escapeHtml(sub.grade)})</span></td>`
                 )
                 .join('')}
-              <td class="num text-mono"><strong>${sr.grandObtained} / ${sr.grandMax}</strong></td>
+              <td class="num text-mono"><strong>${sr.grandObtained}</strong></td>
               <td class="num text-mono"><strong>${escapeHtml(sr.grandDisplayPercent)}</strong></td>
               <td class="center text-mono"><strong>${escapeHtml(sr.grandGrade)}</strong></td>
               <td class="center text-mono">${sr.rank !== null ? `<strong>#${sr.rank}</strong>` : '<span class="text-muted">—</span>'}</td>
@@ -549,19 +616,73 @@ function renderClassSummaryTable(data) {
   `;
 }
 
+function buildSubjectDetailSheetRows(data, sub, startRowIndex = 0) {
+  const overallMax = getSubjectOverallConfiguredMax(data, sub.id);
+  const topRow = ['Roll', 'Student ID', 'Student Name'];
+  const subRow = ['', '', ''];
+  const merges = [];
+
+  // Merge Roll, Student ID, Student Name vertically across the 2 header rows
+  for (let c = 0; c < 3; c++) {
+    merges.push({ s: { r: startRowIndex, c }, e: { r: startRowIndex + 1, c } });
+  }
+
+  let colIdx = 3;
+  for (const ex of data.exams) {
+    const comps = data.scByExamSubject.get(`${ex.id}__${sub.id}`) || [];
+    const sumMax = comps.reduce((s, c) => s + (Number(c.maxMarks) || 0), 0);
+    const span = comps.length + 1;
+    topRow.push(ex.name);
+    for (let k = 1; k < span; k++) topRow.push('');
+    merges.push({ s: { r: startRowIndex, c: colIdx }, e: { r: startRowIndex, c: colIdx + span - 1 } });
+
+    for (const c of comps) {
+      subRow.push(`${c.shortName} (${c.maxMarks})`);
+    }
+    subRow.push(`Term Total (${sumMax})`);
+    colIdx += span;
+  }
+
+  topRow.push(`Overall Marks (${overallMax})`, 'Exact %', 'Final Grade');
+  subRow.push('', '', '');
+  for (let k = 0; k < 3; k++) {
+    merges.push({ s: { r: startRowIndex, c: colIdx + k }, e: { r: startRowIndex + 1, c: colIdx + k } });
+  }
+
+  const rows = [topRow, subRow];
+  for (const sr of data.studentResults) {
+    const subRes = sr.subjects.find((x) => x.subjectId === sub.id);
+    const row = [sr.student.rollNumber, sr.student.studentId, sr.student.name];
+    for (const tr of subRes?.terms || []) {
+      for (const c of tr.components) {
+        row.push(c.status === 'entered' ? c.marks : c.display);
+      }
+      const termAllMissing = tr.missingCount === tr.components.length && tr.components.length > 0;
+      row.push(termAllMissing ? '—' : tr.obtained);
+    }
+    row.push(
+      subRes?.obtained !== null ? subRes.obtained : '—',
+      subRes?.displayPercent || '—',
+      subRes?.grade || '—'
+    );
+    rows.push(row);
+  }
+
+  return { rows, merges };
+}
+
 function exportConsolidatedExcel(data) {
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Full Class Summary
+  // Sheet 1: Full Class Summary (obtain marks only, no Admission No.)
   const summaryHeaders = [
     'Roll No.',
     'Student ID',
-    'Admission No.',
     'Student Name',
     'Section',
     ...data.subjects.flatMap((s) => [`${s.name} Marks`, `${s.name} Grade`]),
-    'Grand Obtained',
-    'Grand Max',
+    'Grand Total',
+    'Max Marks',
     'Overall %',
     'Overall Grade',
     'Rank',
@@ -574,10 +695,9 @@ function exportConsolidatedExcel(data) {
     summaryRows.push([
       sr.student.rollNumber,
       sr.student.studentId,
-      sr.student.admissionNo,
       sr.student.name,
       sr.student.sectionName,
-      ...sr.subjects.flatMap((sub) => [sub.obtained !== null ? `${sub.obtained}/${sub.max}` : '', sub.grade]),
+      ...sr.subjects.flatMap((sub) => [sub.obtained !== null ? sub.obtained : '', sub.grade]),
       sr.grandObtained,
       sr.grandMax,
       sr.grandDisplayPercent,
@@ -591,33 +711,35 @@ function exportConsolidatedExcel(data) {
   const wsSum = XLSX.utils.aoa_to_sheet(summaryRows);
   XLSX.utils.book_append_sheet(wb, wsSum, 'Class_Summary');
 
-  // One detailed term-wise & component-wise sheet per subject
+  // Sheet 2: Consolidated Subject Details (matches Ledger View = Subject Detail for every subject)
+  const consolidatedRows = [
+    [`${data.cls?.name || 'Class'} ${data.section ? `— Section ${data.section.name}` : '— All Sections'} · Session ${data.session?.name || ''} · Consolidated Subject Details`],
+    [],
+  ];
+  const consolidatedMerges = [];
   for (const sub of data.subjects) {
-    const subHeaders = ['Roll No.', 'Student ID', 'Student Name'];
-    for (const ex of data.exams) {
-      const comps = data.scByExamSubject.get(`${ex.id}__${sub.id}`) || [];
-      for (const c of comps) {
-        subHeaders.push(`${ex.shortName} ${c.shortName} (${c.maxMarks})`);
-      }
-      subHeaders.push(`${ex.shortName} Total`);
-    }
-    subHeaders.push('Overall Marks', 'Overall %', 'Final Grade');
+    consolidatedRows.push([`SUBJECT: ${sub.name}`]);
+    const headerStartRow = consolidatedRows.length;
+    const { rows, merges } = buildSubjectDetailSheetRows(data, sub, headerStartRow);
+    consolidatedRows.push(...rows, []);
+    consolidatedMerges.push(...merges);
+  }
+  const wsConDetail = XLSX.utils.aoa_to_sheet(consolidatedRows);
+  wsConDetail['!merges'] = consolidatedMerges;
+  XLSX.utils.book_append_sheet(wb, wsConDetail, 'Subject_Details');
 
-    const rows = [subHeaders];
-    for (const sr of data.studentResults) {
-      const subRes = sr.subjects.find((x) => x.subjectId === sub.id);
-      const row = [sr.student.rollNumber, sr.student.studentId, sr.student.name];
-      for (const tr of subRes?.terms || []) {
-        for (const c of tr.components) {
-          row.push(c.status === 'entered' ? c.marks : c.display);
-        }
-        row.push(`${tr.obtained}/${tr.max}`);
-      }
-      row.push(subRes?.obtained !== null ? `${subRes.obtained}/${subRes.max}` : '', subRes?.displayPercent || '', subRes?.grade || '');
-      rows.push(row);
+  // Individual subject worksheets matching updated Subject Detail view
+  const usedSheetNames = new Set(['class_summary', 'subject_details']);
+  for (const sub of data.subjects) {
+    const { rows, merges } = buildSubjectDetailSheetRows(data, sub, 0);
+    const wsSub = XLSX.utils.aoa_to_sheet(rows);
+    wsSub['!merges'] = merges;
+    let safeSheet = sanitizeFilename(sub.name).slice(0, 28) || sub.code || 'Subject';
+    while (usedSheetNames.has(safeSheet.toLowerCase())) {
+      safeSheet = `${safeSheet.slice(0, 25)}_${usedSheetNames.size}`;
     }
-    const safeSheet = sanitizeFilename(sub.name).slice(0, 28) || sub.code;
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), safeSheet);
+    usedSheetNames.add(safeSheet.toLowerCase());
+    XLSX.utils.book_append_sheet(wb, wsSub, safeSheet);
   }
 
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });

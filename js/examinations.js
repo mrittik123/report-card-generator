@@ -2,6 +2,8 @@
 import { deleteByKey, getAll, getByKey, put } from './database.js';
 import { closeModal, confirmDialog, escapeHtml, showModal, showToast, sortByOrder, uid } from './utilities.js';
 
+const MAX_EXAMS_PER_YEAR = 2;
+
 export async function getExaminationsForClass(classId) {
   const exams = await getAll('examinations');
   return sortByOrder(
@@ -24,12 +26,12 @@ export async function renderExaminationsTab(container, refreshCallback) {
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h3 class="panel-title">Examination Terms &amp; Calculation Rules</h3>
+          <h3 class="panel-title">Examination Terms &amp; Calculation Rules (${sortedExams.length} / ${MAX_EXAMS_PER_YEAR} Terms)</h3>
           <div class="meta-row" style="margin-top:4px;">
-            <span>Configure single or multi-term examinations (e.g., Term 1, Term 2, Annual Examination) and assign them per class.</span>
+            <span>Default 2-term academic year structure (Term 1 &amp; Term 2). Maximum ${MAX_EXAMS_PER_YEAR} terms can be configured per academic year.</span>
           </div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="add-exam-btn">Add Examination Term</button>
+        <button type="button" class="btn btn-primary btn-sm" id="add-exam-btn" ${sortedExams.length >= MAX_EXAMS_PER_YEAR ? 'disabled title="Maximum 2 examination terms allowed per academic year"' : ''}>Add Examination Term</button>
       </div>
 
       <div class="toolbar">
@@ -111,6 +113,10 @@ export async function renderExaminationsTab(container, refreshCallback) {
   });
 
   container.querySelector('#add-exam-btn')?.addEventListener('click', () => {
+    if (sortedExams.length >= MAX_EXAMS_PER_YEAR) {
+      showToast(`Maximum ${MAX_EXAMS_PER_YEAR} examination terms are allowed per academic year.`, 'warning');
+      return;
+    }
     openExamModal(null, sortedClasses, sortedExams.length + 1, () => renderExaminationsTab(container, refreshCallback));
   });
 
@@ -221,6 +227,13 @@ function openExamModal(existing, classes, defaultOrder, onSaved) {
         if (!name) {
           showToast('Examination term name is required.', 'error');
           return;
+        }
+        if (!existing) {
+          const currentExams = await getAll('examinations');
+          if (currentExams.length >= MAX_EXAMS_PER_YEAR) {
+            showToast(`Only ${MAX_EXAMS_PER_YEAR} examination terms can be configured per academic year.`, 'error');
+            return;
+          }
         }
         await put('examinations', {
           id: existing ? existing.id : uid('exam'),

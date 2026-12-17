@@ -1,4 +1,4 @@
-// Standardized Downloadable Excel Templates, Legacy Column-Mapped Import, Validation & Import History
+// Standardized Smart Excel Templates, Legacy Column-Mapped Import, Validation & Import History
 import * as XLSX from 'xlsx';
 import { getAll, put, putMany } from './database.js';
 import { getEnrolledStudents } from './students.js';
@@ -15,17 +15,47 @@ import {
   sanitizeFilename,
   showToast,
   sortByOrder,
-  todayISO,
   uid,
 } from './utilities.js';
 
 let activeSubTab = 'templates';
 let selClassId = '';
 let selSectionId = '';
-let selExamId = 'ALL';
+let selExamId = '';
+let selSubjectFilter = 'ALL';
 let selTemplateType = 'scholastic';
 let pendingPreview = null;
 let legacyWorkbookState = null;
+
+function makeSafeSheetName(raw, usedNames) {
+  let base = String(raw || 'Sheet')
+    .replace(/[\\/*?:[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 31);
+  if (!base) base = 'Subject';
+  let candidate = base;
+  let counter = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffix = `_${counter++}`;
+    candidate = base.slice(0, 31 - suffix.length) + suffix;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function readTemplateMeta(wb) {
+  if (!wb.SheetNames.includes('_TemplateMeta')) return null;
+  try {
+    const matrix = XLSX.utils.sheet_to_json(wb.Sheets['_TemplateMeta'], { header: 1, defval: '' });
+    if (matrix[1]?.[0]) {
+      return JSON.parse(String(matrix[1][0]));
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
 
 export async function renderExcelImportModule(container, appContext) {
   const [sessions, classes, sections, history] = await Promise.all([
@@ -47,12 +77,19 @@ export async function renderExcelImportModule(container, appContext) {
     selSectionId = classSections[0].id;
   }
   const classExams = selClassId ? await getExaminationsForClass(selClassId) : [];
+  if (!selExamId || !classExams.some((e) => e.id === selExamId)) {
+    selExamId = classExams[0]?.id || '';
+  }
+  const classSubjects = selClassId ? await getSubjectsForClass(selClassId) : [];
+  if (selSubjectFilter !== 'ALL' && !classSubjects.some((s) => s.id === selSubjectFilter)) {
+    selSubjectFilter = 'ALL';
+  }
 
   container.innerHTML = `
     <div class="page-header">
       <div>
         <h1 class="page-title">Excel Templates &amp; Marks Import</h1>
-        <p class="page-subtitle">Download class-specific Excel templates, upload completed sheets with row-level validation, or map legacy school Excel files.</p>
+        <p class="page-subtitle">Download minimal, pre-filled class templates without redundant columns, or map legacy school Excel files.</p>
       </div>
       <div class="page-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="imp-quick-backup-btn">Export Pre-Import Backup</button>
@@ -60,7 +97,7 @@ export async function renderExcelImportModule(container, appContext) {
     </div>
 
     <div class="tabs" role="tablist">
-      <button type="button" class="tab-btn ${activeSubTab === 'templates' ? 'active' : ''}" data-tab="templates">Standardized Template Download &amp; Upload</button>
+      <button type="button" class="tab-btn ${activeSubTab === 'templates' ? 'active' : ''}" data-tab="templates">Smart Template Download &amp; Upload</button>
       <button type="button" class="tab-btn ${activeSubTab === 'legacy' ? 'active' : ''}" data-tab="legacy">Custom / Legacy Excel Column Mapper</button>
       <button type="button" class="tab-btn ${activeSubTab === 'history' ? 'active' : ''}" data-tab="history">Import History (${history.length})</button>
     </div>
@@ -78,7 +115,15 @@ export async function renderExcelImportModule(container, appContext) {
 
   const body = container.querySelector('#excel-module-body');
   if (activeSubTab === 'templates') {
-    await renderStandardTemplateWorkflow(body, appContext, activeSession, sortedClasses, classSections, classExams);
+    await renderStandardTemplateWorkflow(
+      body,
+      appContext,
+      activeSession,
+      sortedClasses,
+      classSections,
+      classExams,
+      classSubjects
+    );
   } else if (activeSubTab === 'legacy') {
     await renderLegacyMapperWorkflow(body, appContext, activeSession, sortedClasses, classSections, classExams);
   } else {
@@ -86,17 +131,26 @@ export async function renderExcelImportModule(container, appContext) {
   }
 }
 
-async function renderStandardTemplateWorkflow(container, appContext, activeSession, classes, classSections, classExams) {
+async function renderStandardTemplateWorkflow(
+  container,
+  appContext,
+  activeSession,
+  classes,
+  classSections,
+  classExams,
+  classSubjects
+) {
   const selectedClass = classes.find((c) => c.id === selClassId);
   const selectedSection = classSections.find((s) => s.id === selSectionId);
+  const selectedExam = classExams.find((e) => e.id === selExamId);
 
   container.innerHTML = `
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h3 class="panel-title">Step 1: Select Class &amp; Download Standardized Excel Template</h3>
+          <h3 class="panel-title">Step 1: Select Target &amp; Download Smart Pre-Filled Template</h3>
           <div class="meta-row" style="margin-top:3px;">
-            <span>Templates are generated dynamically using ${escapeHtml(selectedClass?.name || 'selected class')}'s configured subjects, terms, and component max marks.</span>
+            <span>Session, Class, Section &amp; Term are embedded automatically inside the workbook — no need to type them on every row.</span>
           </div>
         </div>
       </div>
@@ -118,23 +172,45 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
           <label for="tpl-type">Template Type</label>
           <select id="tpl-type">
             <option value="scholastic" ${selTemplateType === 'scholastic' ? 'selected' : ''}>Scholastic Areas (Marks)</option>
-            <option value="coscholastic" ${selTemplateType === 'coscholastic' ? 'selected' : ''}>Co-Scholastic Areas &amp; Attendance</option>
+            <option value="coscholastic" ${selTemplateType === 'coscholastic' ? 'selected' : ''}>Co-Scholastic, Discipline &amp; Attendance</option>
           </select>
         </div>
         <div class="field">
           <label for="tpl-exam">Examination / Term</label>
-          <select id="tpl-exam" ${selTemplateType !== 'scholastic' ? 'disabled' : ''}>
-            <option value="ALL" ${selExamId === 'ALL' ? 'selected' : ''}>All Active Terms (${classExams.length})</option>
+          <select id="tpl-exam">
             ${classExams.map((e) => `<option value="${e.id}" ${selExamId === e.id ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('')}
           </select>
         </div>
       </div>
 
+      ${
+        selTemplateType === 'scholastic'
+          ? `
+        <div class="form-grid-2" style="margin-bottom:14px;">
+          <div class="field">
+            <label for="tpl-subject">Subject Scope</label>
+            <select id="tpl-subject">
+              <option value="ALL" ${selSubjectFilter === 'ALL' ? 'selected' : ''}>All Subjects (1 Clean Tab per Subject — ${classSubjects.length} tabs)</option>
+              ${classSubjects.map((s) => `<option value="${s.id}" ${selSubjectFilter === s.id ? 'selected' : ''}>${escapeHtml(s.name)} Only</option>`).join('')}
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <span class="field-hint">
+              Columns per tab: <strong>Roll Number, Student ID, Student Name</strong> + only that subject's active mark components.
+            </span>
+          </div>
+        </div>`
+          : `
+        <div class="field-hint" style="margin-bottom:14px;">
+          Columns: <strong>Roll Number, Student ID, Student Name</strong> + Co-Scholastic &amp; Discipline grades + <strong>Total Working Days, Attend Days, Remarks (Optional)</strong> for <strong>${escapeHtml(selectedExam?.name || 'selected term')}</strong>.
+        </div>`
+      }
+
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div class="field-hint">
-          Session: <strong>${escapeHtml(activeSession?.name || '—')}</strong> · Class: <strong>${escapeHtml(selectedClass?.name || '—')}</strong> · Section: <strong>${escapeHtml(selectedSection?.name || '—')}</strong>
+          Target: <strong>${escapeHtml(activeSession?.name || '—')}</strong> · <strong>${escapeHtml(selectedClass?.name || '—')}</strong> · Section <strong>${escapeHtml(selectedSection?.name || '—')}</strong> · <strong>${escapeHtml(selectedExam?.name || '—')}</strong>
         </div>
-        <button type="button" class="btn btn-primary" id="btn-download-template">Download Excel Template (.xlsx)</button>
+        <button type="button" class="btn btn-primary" id="btn-download-template">Download Smart Excel Template (.xlsx)</button>
       </div>
     </section>
 
@@ -143,7 +219,7 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
         <div>
           <h3 class="panel-title">Step 2: Upload Filled Template for Validation &amp; Preview</h3>
           <div class="meta-row" style="margin-top:3px;">
-            <span>No manual column mapping required. Matches students by permanent Student ID / Admission No. and validates every row before saving.</span>
+            <span>Matches students strictly by Student ID, verifies embedded Class/Section/Term metadata, and checks every entry before saving.</span>
           </div>
         </div>
       </div>
@@ -153,7 +229,7 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
         <button type="button" class="btn btn-secondary" id="btn-validate-upload">Validate &amp; Preview Upload</button>
       </div>
       <div class="field-hint" style="margin-top:8px;">
-        Special mark codes supported: numeric values (including 0), <code>AB</code> (Absent), <code>EX</code> (Exempted), or leave blank (Not Entered — never converted to 0).
+        Mark values: numeric score (including 0), <code>AB</code> (Absent), <code>EX</code> (Exempted), or leave blank (Not Entered — never treated as 0).
       </div>
     </section>
 
@@ -163,6 +239,7 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
   container.querySelector('#tpl-class')?.addEventListener('change', (e) => {
     selClassId = e.target.value;
     selSectionId = '';
+    selSubjectFilter = 'ALL';
     pendingPreview = null;
     renderExcelImportModule(container.closest('#main-content'), appContext);
   });
@@ -179,17 +256,29 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
   container.querySelector('#tpl-exam')?.addEventListener('change', (e) => {
     selExamId = e.target.value;
     pendingPreview = null;
+    renderExcelImportModule(container.closest('#main-content'), appContext);
+  });
+  container.querySelector('#tpl-subject')?.addEventListener('change', (e) => {
+    selSubjectFilter = e.target.value;
+    pendingPreview = null;
   });
 
   container.querySelector('#btn-download-template')?.addEventListener('click', async () => {
-    if (!selClassId || !selSectionId) {
-      showToast('Select a valid class and section first.', 'warning');
+    if (!selClassId || !selSectionId || !selectedExam) {
+      showToast('Select a valid class, section, and examination term first.', 'warning');
       return;
     }
     if (selTemplateType === 'scholastic') {
-      await downloadScholasticTemplate(activeSession, selectedClass, selectedSection, classExams, selExamId);
+      await downloadScholasticTemplate(
+        activeSession,
+        selectedClass,
+        selectedSection,
+        selectedExam,
+        classSubjects,
+        selSubjectFilter
+      );
     } else {
-      await downloadCoScholasticTemplate(activeSession, selectedClass, selectedSection);
+      await downloadCoScholasticTemplate(activeSession, selectedClass, selectedSection, selectedExam);
     }
   });
 
@@ -200,7 +289,11 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
       showToast('Choose a filled Excel (.xlsx) template file first.', 'warning');
       return;
     }
-    pendingPreview = await validateStandardUpload(file, activeSession, selectedClass, selectedSection);
+    if (!selectedExam) {
+      showToast('Select an examination term first.', 'warning');
+      return;
+    }
+    pendingPreview = await validateStandardUpload(file, activeSession, selectedClass, selectedSection, selectedExam);
     renderImportPreview(container.querySelector('#import-preview-mount'), pendingPreview, appContext, () => {
       pendingPreview = null;
       renderExcelImportModule(container.closest('#main-content'), appContext);
@@ -215,134 +308,125 @@ async function renderStandardTemplateWorkflow(container, appContext, activeSessi
   }
 }
 
-async function downloadScholasticTemplate(session, cls, section, classExams, examFilter) {
+async function downloadScholasticTemplate(session, cls, section, exam, classSubjects, subjectFilter) {
   const students = await getEnrolledStudents(session.id, cls.id, section.id);
-  const subjects = await getSubjectsForClass(cls.id);
-  const targetExams = examFilter === 'ALL' ? classExams : classExams.filter((e) => e.id === examFilter);
+  const targetSubjects =
+    subjectFilter === 'ALL' ? classSubjects : classSubjects.filter((s) => s.id === subjectFilter);
 
-  if (subjects.length === 0) {
+  if (targetSubjects.length === 0) {
     showToast(`No subjects are assigned to ${cls.name}. Configure subjects in Academic Setup first.`, 'error');
     return;
   }
-  if (targetExams.length === 0) {
-    showToast(`No active examination terms are assigned to ${cls.name}.`, 'error');
+  if (students.length === 0) {
+    showToast(`No students are enrolled in ${cls.name} — Section ${section.name}. Add students first.`, 'warning');
     return;
   }
 
-  // Collect union of all active components across selected exams for this class
-  const compHeaderMap = new Map();
-  for (const ex of targetExams) {
-    const comps = await getClassExamComponents(cls.id, ex.id);
-    for (const c of comps) {
-      if (!compHeaderMap.has(c.componentId)) {
-        compHeaderMap.set(c.componentId, c);
-      }
-    }
-  }
-  const orderedComps = sortByOrder(Array.from(compHeaderMap.values()));
-
-  const baseHeaders = [
-    'Student ID',
-    'Admission No.',
-    'Student Name',
-    'Class',
-    'Section',
-    'Roll Number',
-    'Academic Session',
-    'Subject',
-    'Examination / Term',
-  ];
-  const compHeaders = orderedComps.map((c) => `${c.name} (Max ${c.sampleMaxMarks})`);
-  const headers = [...baseHeaders, ...compHeaders];
-
-  // Fetch existing marks to pre-fill if already entered (optional convenience)
   const existingMarks = await getAll('studentMarks');
   const markMap = new Map(existingMarks.map((m) => [m.id, m]));
 
-  const rows = [headers];
-  const studentList = students.length > 0 ? students : [
-    {
-      studentId: 'SAMPLE-ID-001',
-      admissionNo: 'SAMPLE-ADM-001',
-      name: 'Replace With Enrolled Student',
-      rollNumber: '1',
-    },
-  ];
+  const wb = XLSX.utils.book_new();
+  const usedSheetNames = new Set(['instructions', '_templatemeta']);
+  const sheetMappings = [];
 
-  for (const st of studentList) {
-    for (const ex of targetExams) {
-      for (const sub of subjects) {
-        const subComps = await getSubjectComponents(cls.id, ex.id, sub.id);
-        const subCompIds = new Set(subComps.map((sc) => sc.componentId));
-        const row = [
-          st.studentId,
-          st.admissionNo,
-          st.name,
-          cls.name,
-          section.name,
-          st.rollNumber,
-          session.name,
-          sub.name,
-          ex.name,
-        ];
-        for (const c of orderedComps) {
-          if (!subCompIds.has(c.componentId)) {
-            row.push('N/A');
-          } else {
-            const existing = markMap.get(`${session.id}__${ex.id}__${st.studentId}__${sub.id}__${c.componentId}`);
-            if (!existing || existing.status === 'not_entered') row.push('');
-            else if (existing.status === 'absent') row.push('AB');
-            else if (existing.status === 'exempted') row.push('EX');
-            else row.push(existing.marks);
-          }
-        }
-        rows.push(row);
+  for (const sub of targetSubjects) {
+    const subComps = await getSubjectComponents(cls.id, exam.id, sub.id);
+    if (subComps.length === 0) continue;
+
+    const sheetName = makeSafeSheetName(`${sub.code || ''} ${sub.name}`.trim(), usedSheetNames);
+    const headers = [
+      'Roll Number',
+      'Student ID',
+      'Student Name',
+      ...subComps.map((c) => `${c.componentName} (Max ${c.maxMarks})`),
+    ];
+    const rows = [headers];
+
+    for (const st of students) {
+      const row = [st.rollNumber, st.studentId, st.name];
+      for (const c of subComps) {
+        const existing = markMap.get(`${session.id}__${exam.id}__${st.studentId}__${sub.id}__${c.componentId}`);
+        if (!existing || existing.status === 'not_entered') row.push('');
+        else if (existing.status === 'absent') row.push('AB');
+        else if (existing.status === 'exempted') row.push('EX');
+        else row.push(existing.marks);
       }
+      rows.push(row);
     }
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = headers.map((_, i) => ({ wch: i === 0 ? 12 : i === 1 ? 18 : i === 2 ? 26 : 18 }));
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    sheetMappings.push({ sheetName, subjectId: sub.id, subjectName: sub.name });
   }
 
-  const wb = XLSX.utils.book_new();
-  const wsData = XLSX.utils.aoa_to_sheet(rows);
-  wsData['!cols'] = headers.map((h, i) => ({ wch: i === 2 || i === 7 ? 24 : i >= 9 ? 18 : 15 }));
-  XLSX.utils.book_append_sheet(wb, wsData, 'Scholastic_Marks');
+  if (sheetMappings.length === 0) {
+    showToast(`No active examination components configured for ${cls.name} — ${exam.name}.`, 'error');
+    return;
+  }
+
+  const metaPayload = {
+    templateKind: 'scholastic',
+    version: 2,
+    sessionId: session.id,
+    sessionName: session.name,
+    classId: cls.id,
+    className: cls.name,
+    sectionId: section.id,
+    sectionName: section.name,
+    examId: exam.id,
+    examName: exam.name,
+    sheets: sheetMappings,
+  };
+  const wsMeta = XLSX.utils.aoa_to_sheet([['META_JSON'], [JSON.stringify(metaPayload)]]);
+  XLSX.utils.book_append_sheet(wb, wsMeta, '_TemplateMeta');
 
   const instrRows = [
-    ['Sister Nivedita Model School — Scholastic Areas Marks Template'],
-    ['Template Type', 'SCHOLASTIC_AREAS'],
+    ['Sister Nivedita Model School — Smart Scholastic Marks Template'],
     ['Academic Session', session.name],
-    ['Class', cls.name],
-    ['Section', section.name],
+    ['Class & Section', `${cls.name} — Section ${section.name}`],
+    ['Examination / Term', exam.name],
+    ['Subject Tabs Included', sheetMappings.map((m) => `${m.sheetName} (${m.subjectName})`).join(', ')],
     [''],
-    ['Configured Subjects for ' + cls.name, subjects.map((s) => s.name).join(', ')],
-    ['Configured Examination Terms', targetExams.map((e) => e.name).join(', ')],
-    ['Configured Components & Max Marks', orderedComps.map((c) => `${c.name}: ${c.sampleMaxMarks}`).join(' | ')],
-    [''],
-    ['DATA ENTRY RULES (DO NOT ALTER COLUMN HEADERS):'],
-    ['1. Do not rename, remove, or reorder column headings on the Scholastic_Marks sheet.'],
-    ['2. Students are matched by Student ID / Admission No. Do not modify Student ID values.'],
-    ['3. Enter obtained numeric marks (0 to Component Max Marks).'],
-    ['4. Enter AB for Absent, EX for Exempted, or leave blank if not yet entered (blank is NOT treated as zero).'],
-    ['5. Do not enter values into N/A cells where a component is not applicable for a subject.'],
+    ['FAST ENTRY RULES:'],
+    ['1. Open each Subject tab and fill marks only in the component columns.'],
+    ['2. Do NOT rename tab names, column headers, or Student ID values.'],
+    ['3. Enter numeric marks (0 to Max), AB (Absent), EX (Exempted), or leave blank if not yet entered.'],
+    ['4. Class, Section, Session & Term are already embedded — no repetitive typing needed.'],
   ];
   const wsInstr = XLSX.utils.aoa_to_sheet(instrRows);
-  wsInstr['!cols'] = [{ wch: 36 }, { wch: 76 }];
+  wsInstr['!cols'] = [{ wch: 28 }, { wch: 74 }];
   XLSX.utils.book_append_sheet(wb, wsInstr, 'Instructions');
 
+  wb.Workbook = {
+    Sheets: [
+      ...sheetMappings.map(() => ({})),
+      { Hidden: 1 },
+      {},
+    ],
+  };
+
+  const subSuffix = subjectFilter === 'ALL' ? 'AllSubjects' : sanitizeFilename(targetSubjects[0].code || targetSubjects[0].name);
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   downloadBlob(
     new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `SNMS_Scholastic_Template_${sanitizeFilename(cls.name)}_${sanitizeFilename(section.name)}_${sanitizeFilename(session.name)}.xlsx`
+    `SNMS_Marks_${sanitizeFilename(cls.name)}_${sanitizeFilename(section.name)}_${sanitizeFilename(exam.shortName || exam.name)}_${subSuffix}.xlsx`
   );
-  showToast(`Scholastic Excel template downloaded for ${cls.name} — Section ${section.name}.`, 'success');
+  showToast(`Downloaded smart marks template for ${cls.name} (${exam.name}).`, 'success');
 }
 
-async function downloadCoScholasticTemplate(session, cls, section) {
+async function downloadCoScholasticTemplate(session, cls, section, exam) {
   const [students, reportFields, existingGrades, existingAtt] = await Promise.all([
     getEnrolledStudents(session.id, cls.id, section.id),
     getAll('reportFields'),
     getAll('studentGrades'),
     getAll('studentAttendance'),
   ]);
+
+  if (students.length === 0) {
+    showToast(`No students are enrolled in ${cls.name} — Section ${section.name}. Add students first.`, 'warning');
+    return;
+  }
 
   const coScholFields = sortByOrder(reportFields.filter((f) => f.group === 'coScholastic' && f.active !== false));
   const discFields = sortByOrder(reportFields.filter((f) => f.group === 'discipline' && f.active !== false));
@@ -352,101 +436,320 @@ async function downloadCoScholasticTemplate(session, cls, section) {
   const attMap = new Map(existingAtt.map((a) => [a.id, a]));
 
   const headers = [
-    'Student ID',
-    'Admission No.',
-    'Student Name',
-    'Class',
-    'Section',
     'Roll Number',
-    'Academic Session',
+    'Student ID',
+    'Student Name',
     ...allEvalFields.map((f) => f.name),
-    'Remarks',
     'Total Working Days',
     'Attend Days',
-    'Issue Date (YYYY-MM-DD)',
+    'Remarks (Optional)',
   ];
 
   const rows = [headers];
   for (const st of students) {
-    const gRec = gradeMap.get(`${session.id}__${st.studentId}`);
-    const aRec = attMap.get(`${session.id}__${st.studentId}`);
+    const recKey = `${session.id}__${exam.id}__${st.studentId}`;
+    const gRec = gradeMap.get(recKey);
+    const aRec = attMap.get(recKey);
     rows.push([
-      st.studentId,
-      st.admissionNo,
-      st.name,
-      cls.name,
-      section.name,
       st.rollNumber,
-      session.name,
+      st.studentId,
+      st.name,
       ...allEvalFields.map((f) => gRec?.grades?.[f.id] || ''),
-      gRec?.remarks || '',
       aRec?.totalWorkingDays ?? '',
       aRec?.attendDays ?? '',
-      gRec?.issueDate || todayISO(),
+      gRec?.remarks || '',
     ]);
   }
 
   const wb = XLSX.utils.book_new();
   const wsData = XLSX.utils.aoa_to_sheet(rows);
-  wsData['!cols'] = headers.map((h) => ({ wch: h === 'Remarks' ? 36 : Math.max(15, h.length + 3) }));
+  wsData['!cols'] = headers.map((h) => ({ wch: h.includes('Remarks') ? 32 : h === 'Student Name' ? 24 : Math.max(14, h.length + 2) }));
   XLSX.utils.book_append_sheet(wb, wsData, 'CoScholastic_Attendance');
 
+  const metaPayload = {
+    templateKind: 'coscholastic',
+    version: 2,
+    sessionId: session.id,
+    sessionName: session.name,
+    classId: cls.id,
+    className: cls.name,
+    sectionId: section.id,
+    sectionName: section.name,
+    examId: exam.id,
+    examName: exam.name,
+  };
+  const wsMeta = XLSX.utils.aoa_to_sheet([['META_JSON'], [JSON.stringify(metaPayload)]]);
+  XLSX.utils.book_append_sheet(wb, wsMeta, '_TemplateMeta');
+
   const instrRows = [
-    ['Sister Nivedita Model School — Co-Scholastic Areas & Attendance Template'],
-    ['Template Type', 'COSCHOLASTIC_ATTENDANCE'],
+    ['Sister Nivedita Model School — Smart Co-Scholastic & Attendance Template'],
     ['Academic Session', session.name],
-    ['Class', cls.name],
-    ['Section', section.name],
+    ['Class & Section', `${cls.name} — Section ${section.name}`],
+    ['Examination / Term', exam.name],
     [''],
     ['Co-Scholastic Areas', coScholFields.map((f) => `${f.name} (${(f.scale || ['A', 'B', 'C']).join('/')})`).join(', ')],
     ['Discipline Areas', discFields.map((f) => `${f.name} (${(f.scale || ['A', 'B', 'C']).join('/')})`).join(', ')],
     [''],
     ['DATA ENTRY RULES:'],
-    ['1. Do not rename or alter the column headers in CoScholastic_Attendance.'],
+    ['1. Do not rename column headers or edit Student ID values.'],
     ['2. Enter configured 3-point grades (A, B, or C) for Co-Scholastic and Discipline columns.'],
-    ['3. Enter actual Total Working Days (> 0) and Attend Days (0 to Total Working Days).'],
-    ['4. Attendance Percentage = (Attend Days / Total Working Days) × 100 is calculated automatically.'],
+    ['3. Enter Total Working Days (> 0) and Attend Days (0 to Total Working Days).'],
+    ['4. Remarks are optional — leave blank if none. Issue Date is generated automatically at report print time.'],
   ];
   const wsInstr = XLSX.utils.aoa_to_sheet(instrRows);
-  wsInstr['!cols'] = [{ wch: 30 }, { wch: 76 }];
+  wsInstr['!cols'] = [{ wch: 28 }, { wch: 76 }];
   XLSX.utils.book_append_sheet(wb, wsInstr, 'Instructions');
+  wb.Workbook = { Sheets: [{}, { Hidden: 1 }, {}] };
 
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   downloadBlob(
     new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `SNMS_CoScholastic_Attendance_${sanitizeFilename(cls.name)}_${sanitizeFilename(section.name)}_${sanitizeFilename(session.name)}.xlsx`
+    `SNMS_CoScholastic_${sanitizeFilename(cls.name)}_${sanitizeFilename(section.name)}_${sanitizeFilename(exam.shortName || exam.name)}.xlsx`
   );
-  showToast(`Co-Scholastic & Attendance template downloaded for ${cls.name} — Section ${section.name}.`, 'success');
+  showToast(`Downloaded Co-Scholastic & Attendance template for ${cls.name} (${exam.name}).`, 'success');
 }
 
-async function validateStandardUpload(file, session, cls, section) {
+async function validateStandardUpload(file, session, cls, section, selectedExam) {
   const ab = await file.arrayBuffer();
   const wb = XLSX.read(ab, { type: 'array' });
+  const meta = readTemplateMeta(wb);
 
-  const hasScholSheet = wb.SheetNames.includes('Scholastic_Marks');
-  const hasCoSheet = wb.SheetNames.includes('CoScholastic_Attendance');
+  // Guard against wrong template metadata anti-patterns
+  if (meta) {
+    if (meta.templateKind === 'students') {
+      return {
+        fatalError: 'This workbook is a Student Master import template. Upload it inside Student Master -> Import Excel.',
+        filename: file.name,
+      };
+    }
+    if (meta.sessionId && meta.sessionId !== session.id) {
+      return {
+        fatalError: `Session mismatch: workbook was created for "${meta.sessionName}", but active session is "${session.name}".`,
+        filename: file.name,
+      };
+    }
+    if (meta.classId && meta.classId !== cls.id) {
+      return {
+        fatalError: `Class mismatch: workbook was created for "${meta.className}", but "${cls.name}" is selected.`,
+        filename: file.name,
+      };
+    }
+    if (meta.sectionId && meta.sectionId !== section.id) {
+      return {
+        fatalError: `Section mismatch: workbook was created for "Section ${meta.sectionName}", but "Section ${section.name}" is selected.`,
+        filename: file.name,
+      };
+    }
+    if (meta.examId && meta.examId !== selectedExam.id) {
+      return {
+        fatalError: `Examination Term mismatch: workbook was created for "${meta.examName}", but "${selectedExam.name}" is selected.`,
+        filename: file.name,
+      };
+    }
 
-  if (!hasScholSheet && !hasCoSheet) {
-    return {
-      fatalError:
-        'Unrecognized template structure. Expected worksheet "Scholastic_Marks" or "CoScholastic_Attendance". Download an official template from Step 1, or use the "Custom / Legacy Excel Column Mapper" tab.',
-      filename: file.name,
-    };
+    if (meta.templateKind === 'scholastic' && Array.isArray(meta.sheets)) {
+      return validateSmartScholasticWorkbook(wb, meta, file.name, session, cls, section, selectedExam);
+    }
+    if (meta.templateKind === 'coscholastic') {
+      const ws = wb.Sheets['CoScholastic_Attendance'];
+      if (!ws) {
+        return { fatalError: 'Missing worksheet "CoScholastic_Attendance" in template.', filename: file.name };
+      }
+      return validateCoScholasticSheet(ws, file.name, session, cls, section, selectedExam);
+    }
   }
 
-  if (hasScholSheet) {
-    return validateScholasticSheet(wb.Sheets['Scholastic_Marks'], file.name, session, cls, section);
+  // Fallback for older single-sheet Scholastic_Marks / CoScholastic_Attendance files
+  if (wb.SheetNames.includes('Scholastic_Marks')) {
+    return validateLegacySingleScholasticSheet(wb.Sheets['Scholastic_Marks'], file.name, session, cls, section);
   }
-  return validateCoScholasticSheet(wb.Sheets['CoScholastic_Attendance'], file.name, session, cls, section);
+  if (wb.SheetNames.includes('CoScholastic_Attendance')) {
+    return validateCoScholasticSheet(wb.Sheets['CoScholastic_Attendance'], file.name, session, cls, section, selectedExam);
+  }
+
+  return {
+    fatalError:
+      'Unrecognized template structure. Download a smart template from Step 1, or use the "Custom / Legacy Excel Column Mapper" tab.',
+    filename: file.name,
+  };
 }
 
-async function validateScholasticSheet(ws, filename, session, cls, section) {
+async function validateSmartScholasticWorkbook(wb, meta, filename, session, cls, section, exam) {
+  const [students, subjects, allComponents, subjectComponents, existingMarks] = await Promise.all([
+    getEnrolledStudents(session.id, cls.id, section.id),
+    getSubjectsForClass(cls.id),
+    getAll('components'),
+    getAll('subjectComponents'),
+    getAll('studentMarks'),
+  ]);
+
+  const studentById = new Map(students.map((s) => [s.studentId.toLowerCase(), s]));
+  const subjectById = new Map(subjects.map((s) => [s.id, s]));
+  const compByName = new Map();
+  allComponents.forEach((c) => {
+    compByName.set(c.name.trim().toLowerCase(), c);
+    if (c.shortName) compByName.set(c.shortName.trim().toLowerCase(), c);
+  });
+  const scMap = new Map(
+    subjectComponents
+      .filter((sc) => sc.classId === cls.id && sc.examId === exam.id && sc.active !== false)
+      .map((sc) => [`${sc.subjectId}__${sc.componentId}`, sc])
+  );
+  const existingMarkMap = new Map(existingMarks.map((m) => [m.id, m]));
+
+  const errors = [];
+  const warnings = [];
+  const validRecords = [];
+  let duplicateRows = 0;
+  let validRowCount = 0;
+  let invalidRowCount = 0;
+  let newMarkCells = 0;
+  let existingMarkCells = 0;
+
+  for (const sheetMeta of meta.sheets) {
+    const ws = wb.Sheets[sheetMeta.sheetName];
+    if (!ws) {
+      warnings.push(`Worksheet "${sheetMeta.sheetName}" (${sheetMeta.subjectName}) was removed from the workbook and skipped.`);
+      continue;
+    }
+    const sub = subjectById.get(sheetMeta.subjectId);
+    if (!sub) {
+      warnings.push(`Subject "${sheetMeta.subjectName}" is no longer assigned to ${cls.name} and was skipped.`);
+      continue;
+    }
+
+    const rawMatrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (rawMatrix.length < 2) continue;
+
+    const headers = rawMatrix[0].map((h) => String(h).trim());
+    const idIdx = headers.indexOf('Student ID');
+    if (idIdx < 0) {
+      errors.push(`Sheet "${sheetMeta.sheetName}": Missing required "Student ID" column.`);
+      continue;
+    }
+
+    const compColMappings = [];
+    headers.forEach((h, idx) => {
+      if (['Roll Number', 'Student ID', 'Student Name'].includes(h)) return;
+      const baseName = h.replace(/\s*\(max\s*[\d.]+\)\s*$/i, '').trim().toLowerCase();
+      const comp = compByName.get(baseName);
+      if (comp) compColMappings.push({ colIndex: idx, header: h, comp });
+    });
+
+    if (compColMappings.length === 0) {
+      errors.push(`Sheet "${sheetMeta.sheetName}": No recognized examination component columns found.`);
+      continue;
+    }
+
+    const seenStudentIds = new Set();
+    rawMatrix.slice(1).forEach((rowArr, i) => {
+      const excelRow = i + 2;
+      if (rowArr.every((v) => String(v ?? '').trim() === '')) return;
+
+      const sid = String(rowArr[idIdx] ?? '').trim();
+      const student = studentById.get(sid.toLowerCase());
+      if (!student) {
+        errors.push(`[${sheetMeta.sheetName}] Row ${excelRow}: Student ID "${sid}" is not enrolled in ${cls.name} — Section ${section.name}.`);
+        invalidRowCount++;
+        return;
+      }
+      if (seenStudentIds.has(student.studentId)) {
+        duplicateRows++;
+        errors.push(`[${sheetMeta.sheetName}] Row ${excelRow}: Duplicate Student ID "${student.studentId}".`);
+        invalidRowCount++;
+        return;
+      }
+      seenStudentIds.add(student.studentId);
+
+      let rowHasError = false;
+      const rowMarkRecs = [];
+      for (const cm of compColMappings) {
+        const sc = scMap.get(`${sub.id}__${cm.comp.id}`);
+        const rawVal = rowArr[cm.colIndex];
+        const strVal = String(rawVal ?? '').trim();
+        if (!sc) {
+          if (strVal !== '') {
+            warnings.push(`[${sheetMeta.sheetName}] Row ${excelRow}: Ignored "${cm.header}" (component inactive).`);
+          }
+          continue;
+        }
+        const parsed = parseMarkInput(rawVal, sc.maxMarks);
+        if (parsed.status === 'invalid') {
+          errors.push(`[${sheetMeta.sheetName}] Row ${excelRow} (${student.name} — ${cm.comp.name}): ${parsed.error}.`);
+          rowHasError = true;
+          continue;
+        }
+        if (parsed.status === 'not_entered') continue;
+
+        const markId = `${session.id}__${exam.id}__${student.studentId}__${sub.id}__${cm.comp.id}`;
+        const prev = existingMarkMap.get(markId);
+        const isExisting = !!(prev && prev.status !== 'not_entered');
+        rowMarkRecs.push({
+          isExisting,
+          studentName: student.name,
+          subjectName: sub.name,
+          examName: exam.name,
+          componentName: cm.comp.name,
+          maxMarks: sc.maxMarks,
+          previousDisplay: prev ? (prev.status === 'entered' ? String(prev.marks) : prev.status.toUpperCase()) : '—',
+          record: {
+            id: markId,
+            sessionId: session.id,
+            classId: cls.id,
+            examId: exam.id,
+            studentId: student.studentId,
+            subjectId: sub.id,
+            componentId: cm.comp.id,
+            status: parsed.status,
+            marks: parsed.marks,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      }
+
+      if (rowHasError) {
+        invalidRowCount++;
+      } else {
+        validRowCount++;
+        for (const m of rowMarkRecs) {
+          if (m.isExisting) existingMarkCells++;
+          else newMarkCells++;
+          validRecords.push(m);
+        }
+      }
+    });
+  }
+
+  if (validRecords.length === 0 && errors.length === 0) {
+    warnings.push('No marks were filled in the uploaded workbook.');
+  }
+
+  return {
+    templateType: 'Scholastic Areas',
+    filename,
+    session,
+    cls,
+    section,
+    exam,
+    totalRows: validRowCount + invalidRowCount,
+    validRows: validRowCount,
+    invalidRows: invalidRowCount,
+    duplicateRows,
+    newCount: newMarkCells,
+    existingCount: existingMarkCells,
+    validRecords,
+    errors,
+    warnings,
+  };
+}
+
+async function validateLegacySingleScholasticSheet(ws, filename, session, cls, section) {
   const rawMatrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
   if (rawMatrix.length < 2) {
     return { fatalError: 'The Scholastic_Marks sheet contains no data rows.', filename };
   }
   const headers = rawMatrix[0].map((h) => String(h).trim());
-  const requiredCols = ['Student ID', 'Class', 'Section', 'Academic Session', 'Subject', 'Examination / Term'];
+  const requiredCols = ['Student ID', 'Subject', 'Examination / Term'];
   const missingCols = requiredCols.filter((c) => !headers.includes(c));
   if (missingCols.length > 0) {
     return {
@@ -465,7 +768,6 @@ async function validateScholasticSheet(ws, filename, session, cls, section) {
   ]);
 
   const studentById = new Map(students.map((s) => [s.studentId.toLowerCase(), s]));
-  const studentByAdm = new Map(students.map((s) => [s.admissionNo.toLowerCase(), s]));
   const subjectByName = new Map(subjects.map((s) => [s.name.trim().toLowerCase(), s]));
   const examByName = new Map(exams.map((e) => [e.name.trim().toLowerCase(), e]));
   const compByName = new Map();
@@ -480,15 +782,12 @@ async function validateScholasticSheet(ws, filename, session, cls, section) {
   );
   const existingMarkMap = new Map(existingMarks.map((m) => [m.id, m]));
 
-  // Match component columns (headers after index 8, stripping " (Max X)")
   const compColMappings = [];
   headers.forEach((h, idx) => {
-    if (requiredCols.includes(h) || ['Admission No.', 'Student Name', 'Roll Number'].includes(h)) return;
+    if (['Student ID', 'Student Name', 'Roll Number', 'Class', 'Section', 'Academic Session', 'Subject', 'Examination / Term'].includes(h)) return;
     const baseName = h.replace(/\s*\(max\s*[\d.]+\)\s*$/i, '').trim().toLowerCase();
     const comp = compByName.get(baseName);
-    if (comp) {
-      compColMappings.push({ colIndex: idx, header: h, comp });
-    }
+    if (comp) compColMappings.push({ colIndex: idx, header: h, comp });
   });
 
   if (compColMappings.length === 0) {
@@ -512,35 +811,18 @@ async function validateScholasticSheet(ws, filename, session, cls, section) {
 
   rows.forEach((rowArr, i) => {
     const excelRow = i + 2;
-    const isEmpty = rowArr.every((v) => String(v ?? '').trim() === '');
-    if (isEmpty) return;
+    if (rowArr.every((v) => String(v ?? '').trim() === '')) return;
 
     const sid = String(rowArr[idxOf('Student ID')] ?? '').trim();
-    const adm = idxOf('Admission No.') >= 0 ? String(rowArr[idxOf('Admission No.')] ?? '').trim() : '';
-    const rowCls = String(rowArr[idxOf('Class')] ?? '').trim();
-    const rowSec = String(rowArr[idxOf('Section')] ?? '').trim();
-    const rowSess = String(rowArr[idxOf('Academic Session')] ?? '').trim();
     const rowSub = String(rowArr[idxOf('Subject')] ?? '').trim();
     const rowExam = String(rowArr[idxOf('Examination / Term')] ?? '').trim();
 
     let rowHasError = false;
-    const student = studentById.get(sid.toLowerCase()) || (adm ? studentByAdm.get(adm.toLowerCase()) : null);
+    const student = studentById.get(sid.toLowerCase());
     if (!student) {
-      errors.push(`Row ${excelRow}: Student ID "${sid}" (Admission "${adm}") is not enrolled in ${cls.name} — Section ${section.name} for session ${session.name}.`);
+      errors.push(`Row ${excelRow}: Student ID "${sid}" is not enrolled in ${cls.name} — Section ${section.name} for session ${session.name}.`);
       invalidRowCount++;
       return;
-    }
-    if (rowSess && rowSess.toLowerCase() !== session.name.toLowerCase()) {
-      errors.push(`Row ${excelRow}: Academic Session "${rowSess}" does not match active session "${session.name}".`);
-      rowHasError = true;
-    }
-    if (rowCls && rowCls.toLowerCase() !== cls.name.toLowerCase()) {
-      errors.push(`Row ${excelRow}: Class "${rowCls}" does not match selected class "${cls.name}".`);
-      rowHasError = true;
-    }
-    if (rowSec && rowSec.toLowerCase() !== section.name.toLowerCase()) {
-      errors.push(`Row ${excelRow}: Section "${rowSec}" does not match selected section "${section.name}".`);
-      rowHasError = true;
     }
     const sub = subjectByName.get(rowSub.toLowerCase());
     if (!sub) {
@@ -585,9 +867,7 @@ async function validateScholasticSheet(ws, filename, session, cls, section) {
         rowHasError = true;
         continue;
       }
-      if (parsed.status === 'not_entered') {
-        continue; // Do not silently convert blanks to zero or overwrite with blank
-      }
+      if (parsed.status === 'not_entered') continue;
 
       const markId = `${session.id}__${exam.id}__${student.studentId}__${sub.id}__${cm.comp.id}`;
       const prev = existingMarkMap.get(markId);
@@ -645,7 +925,7 @@ async function validateScholasticSheet(ws, filename, session, cls, section) {
   };
 }
 
-async function validateCoScholasticSheet(ws, filename, session, cls, section) {
+async function validateCoScholasticSheet(ws, filename, session, cls, section, exam) {
   const rawMatrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
   if (rawMatrix.length < 2) {
     return { fatalError: 'The CoScholastic_Attendance sheet contains no data rows.', filename };
@@ -668,7 +948,6 @@ async function validateCoScholasticSheet(ws, filename, session, cls, section) {
   ]);
 
   const studentById = new Map(students.map((s) => [s.studentId.toLowerCase(), s]));
-  const studentByAdm = new Map(students.map((s) => [s.admissionNo.toLowerCase(), s]));
   const activeFields = reportFields.filter((f) => f.active !== false);
   const fieldByHeader = new Map(activeFields.map((f) => [f.name.trim().toLowerCase(), f]));
   const gradeMap = new Map(existingGrades.map((g) => [g.id, g]));
@@ -681,6 +960,7 @@ async function validateCoScholasticSheet(ws, filename, session, cls, section) {
   });
 
   const idxOf = (col) => headers.indexOf(col);
+  const remarksIdx = headers.findIndex((h) => h.toLowerCase().startsWith('remarks'));
   const rows = rawMatrix.slice(1);
   const errors = [];
   const warnings = [];
@@ -697,8 +977,7 @@ async function validateCoScholasticSheet(ws, filename, session, cls, section) {
     if (rowArr.every((v) => String(v ?? '').trim() === '')) return;
 
     const sid = String(rowArr[idxOf('Student ID')] ?? '').trim();
-    const adm = idxOf('Admission No.') >= 0 ? String(rowArr[idxOf('Admission No.')] ?? '').trim() : '';
-    const student = studentById.get(sid.toLowerCase()) || (adm ? studentByAdm.get(adm.toLowerCase()) : null);
+    const student = studentById.get(sid.toLowerCase());
     if (!student) {
       errors.push(`Row ${excelRow}: Student ID "${sid}" not enrolled in ${cls.name} — Section ${section.name}.`);
       invalidRowCount++;
@@ -745,16 +1024,14 @@ async function validateCoScholasticSheet(ws, filename, session, cls, section) {
       }
     }
 
-    const remarks = idxOf('Remarks') >= 0 ? String(rowArr[idxOf('Remarks')] ?? '').trim() : '';
-    const issueDate =
-      idxOf('Issue Date (YYYY-MM-DD)') >= 0 ? String(rowArr[idxOf('Issue Date (YYYY-MM-DD)')] ?? '').trim() : todayISO();
+    const remarks = remarksIdx >= 0 ? String(rowArr[remarksIdx] ?? '').trim() : '';
 
     if (rowErr) {
       invalidRowCount++;
       return;
     }
 
-    const recId = `${session.id}__${student.studentId}`;
+    const recId = `${session.id}__${exam.id}__${student.studentId}`;
     const hasPrev = gradeMap.has(recId) || attMap.has(recId);
     if (hasPrev) existingCount++;
     else newCount++;
@@ -771,16 +1048,17 @@ async function validateCoScholasticSheet(ws, filename, session, cls, section) {
       gradeRecord: {
         id: recId,
         sessionId: session.id,
+        examId: exam.id,
         studentId: student.studentId,
         grades: { ...(gradeMap.get(recId)?.grades || {}), ...grades },
-        remarks: remarks || gradeMap.get(recId)?.remarks || '',
-        issueDate: issueDate || todayISO(),
+        remarks,
       },
       attendanceRecord:
         totalWorkingDays !== null
           ? {
               id: recId,
               sessionId: session.id,
+              examId: exam.id,
               studentId: student.studentId,
               totalWorkingDays,
               attendDays,
@@ -795,6 +1073,7 @@ async function validateCoScholasticSheet(ws, filename, session, cls, section) {
     session,
     cls,
     section,
+    exam,
     totalRows: validRowCount + invalidRowCount,
     validRows: validRowCount,
     invalidRows: invalidRowCount,
@@ -826,7 +1105,7 @@ function renderImportPreview(mount, preview, appContext, onComplete) {
           <div class="meta-row" style="margin-top:3px;">
             <span>File: ${escapeHtml(preview.filename)}</span>
             <span aria-hidden="true">·</span>
-            <span>${escapeHtml(preview.cls.name)} / Section ${escapeHtml(preview.section.name)}</span>
+            <span>${escapeHtml(preview.cls.name)} / Section ${escapeHtml(preview.section.name)}${preview.exam ? ` · ${escapeHtml(preview.exam.name)}` : ''}</span>
           </div>
         </div>
       </div>
@@ -948,7 +1227,7 @@ function renderImportPreview(mount, preview, appContext, onComplete) {
       filename: preview.filename,
       templateType: preview.templateType,
       sessionName: preview.session.name,
-      classSection: `${preview.cls.name} — Section ${preview.section.name}`,
+      classSection: `${preview.cls.name} — Section ${preview.section.name}${preview.exam ? ` (${preview.exam.shortName || preview.exam.name})` : ''}`,
       importedAt: new Date().toISOString(),
       totalRecords: preview.totalRows,
       successfulRecords: recordsToSave.length,
@@ -1055,7 +1334,7 @@ async function renderLegacyMapperWorkflow(container, appContext, activeSession, 
 
         <div class="form-grid-3" style="margin-bottom:14px;">
           <div class="field">
-            <label for="map-student-id">Student ID / Admission No. Column *</label>
+            <label for="map-student-id">Student ID Column *</label>
             <select id="map-student-id">${colOpts}</select>
           </div>
           <div class="field">
@@ -1087,7 +1366,7 @@ async function renderLegacyMapperWorkflow(container, appContext, activeSession, 
     area.querySelector('#leg-validate-btn')?.addEventListener('click', async () => {
       const idCol = area.querySelector('#map-student-id').value;
       if (idCol === '') {
-        showToast('Map the Student ID / Admission No. column first.', 'error');
+        showToast('Map the Student ID column first.', 'error');
         return;
       }
       const subCol = area.querySelector('#map-subject-col').value;
@@ -1112,7 +1391,6 @@ async function renderLegacyMapperWorkflow(container, appContext, activeSession, 
         getAll('components'),
       ]);
       const stById = new Map(students.map((s) => [s.studentId.toLowerCase(), s]));
-      const stByAdm = new Map(students.map((s) => [s.admissionNo.toLowerCase(), s]));
       const subByName = new Map(subjects.map((s) => [s.name.toLowerCase(), s]));
       const subById = new Map(subjects.map((s) => [s.id, s]));
       const compMap = new Map(allComps.map((c) => [c.id, c]));
@@ -1134,9 +1412,9 @@ async function renderLegacyMapperWorkflow(container, appContext, activeSession, 
         const excelRow = idx + 2;
         if (rowArr.every((v) => String(v ?? '').trim() === '')) return;
         const rawKey = String(rowArr[Number(idCol)] ?? '').trim();
-        const student = stById.get(rawKey.toLowerCase()) || stByAdm.get(rawKey.toLowerCase());
+        const student = stById.get(rawKey.toLowerCase());
         if (!student) {
-          errors.push(`Row ${excelRow}: Student "${rawKey}" not found in ${selectedClass.name} — Section ${selectedSection.name}.`);
+          errors.push(`Row ${excelRow}: Student ID "${rawKey}" not found in ${selectedClass.name} — Section ${selectedSection.name}.`);
           invalidRows++;
           return;
         }
@@ -1206,6 +1484,7 @@ async function renderLegacyMapperWorkflow(container, appContext, activeSession, 
         session: activeSession,
         cls: selectedClass,
         section: selectedSection,
+        exam: targetExam,
         totalRows: validRows + invalidRows,
         validRows,
         invalidRows,

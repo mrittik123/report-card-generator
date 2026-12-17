@@ -1,6 +1,6 @@
-// Student Master & Academic Enrollment Module (with Excel Import/Export & Class Promotion)
+// Student Master & Academic Enrollment Module (with Smart Excel Import/Export & Class Promotion)
 import * as XLSX from 'xlsx';
-import { getAll, put, runTransaction } from './database.js';
+import { getAll, runTransaction } from './database.js';
 import {
   closeModal,
   downloadBlob,
@@ -12,7 +12,6 @@ import {
   showToast,
   sortByOrder,
   sortEnrollmentsByRoll,
-  uid,
 } from './utilities.js';
 
 let filterClassId = '';
@@ -79,7 +78,6 @@ export async function renderStudentsModule(container, appContext) {
       (r) =>
         r.name.toLowerCase().includes(q) ||
         r.studentId.toLowerCase().includes(q) ||
-        r.admissionNo.toLowerCase().includes(q) ||
         String(r.rollNumber).toLowerCase().includes(q) ||
         (r.fatherName || '').toLowerCase().includes(q)
     );
@@ -106,7 +104,7 @@ export async function renderStudentsModule(container, appContext) {
       <div class="toolbar">
         <div class="field" style="flex:1;min-width:220px;">
           <label for="st-search">Search Student</label>
-          <input type="search" id="st-search" value="${escapeHtml(searchQuery)}" placeholder="Search by Student ID, Admission No., Roll, or Name..." />
+          <input type="search" id="st-search" value="${escapeHtml(searchQuery)}" placeholder="Search by Student ID, Roll, or Name..." />
         </div>
         <div class="field">
           <label for="st-filter-class">Class</label>
@@ -154,7 +152,6 @@ export async function renderStudentsModule(container, appContext) {
             <tr>
               <th>Roll</th>
               <th>Student ID</th>
-              <th>Admission No.</th>
               <th>Student Name</th>
               <th>Class / Section</th>
               <th>Father Name</th>
@@ -170,7 +167,6 @@ export async function renderStudentsModule(container, appContext) {
               <tr>
                 <td class="text-mono"><strong>${escapeHtml(st.rollNumber)}</strong></td>
                 <td class="text-mono">${escapeHtml(st.studentId)}</td>
-                <td class="text-mono">${escapeHtml(st.admissionNo)}</td>
                 <td>
                   <div style="display:flex;align-items:center;gap:8px;">
                     ${
@@ -256,7 +252,7 @@ export async function renderStudentsModule(container, appContext) {
   });
 
   container.querySelector('#btn-download-st-tpl')?.addEventListener('click', () => {
-    downloadStudentImportTemplate(activeSession?.name || '2026-2027', sortedClasses, sections);
+    openStudentTemplateModal(activeSession, sortedClasses, sections, allStudents, allEnrollments);
   });
 
   container.querySelector('#btn-export-students')?.addEventListener('click', () => {
@@ -269,7 +265,7 @@ export async function renderStudentsModule(container, appContext) {
     const file = e.target.files?.[0];
     if (!file) return;
     fileInput.value = '';
-    await handleStudentExcelImport(file, appContext.activeSessionId, sortedClasses, sections, allStudents, () =>
+    await handleStudentExcelImport(file, activeSession, sortedClasses, sections, allStudents, () =>
       renderStudentsModule(container, appContext)
     );
   });
@@ -287,7 +283,6 @@ function openStudentFormModal(existing, sessionId, classes, sections, allStudent
   const initialSecs = getSecsFor(defaultClassId);
   const nextSeq = String(allStudents.length + 1).padStart(3, '0');
   const suggestedId = existing ? existing.studentId : `SNMS-${new Date().getFullYear()}-${nextSeq}`;
-  const suggestedAdm = existing ? existing.admissionNo : `ADM-${new Date().getFullYear()}-${nextSeq}`;
 
   let currentPhotoDataUrl = existing?.photoDataUrl || '';
 
@@ -296,14 +291,10 @@ function openStudentFormModal(existing, sessionId, classes, sections, allStudent
     size: 'md',
     bodyHtml: `
       <form id="student-master-form">
-        <div class="form-grid-3" style="margin-bottom:14px;">
+        <div class="form-grid-2" style="margin-bottom:14px;">
           <div class="field">
             <label for="f-student-id">Student ID (Permanent) *</label>
             <input type="text" id="f-student-id" class="text-mono" required value="${escapeHtml(suggestedId)}" ${existing ? 'readonly style="background:var(--bg-subtle);"' : ''} />
-          </div>
-          <div class="field">
-            <label for="f-adm-no">Admission Number (Unique) *</label>
-            <input type="text" id="f-adm-no" class="text-mono" required value="${escapeHtml(suggestedAdm)}" />
           </div>
           <div class="field">
             <label for="f-roll-no">Roll Number *</label>
@@ -424,7 +415,6 @@ function openStudentFormModal(existing, sessionId, classes, sections, allStudent
       dialog.querySelector('#student-master-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const studentId = dialog.querySelector('#f-student-id').value.trim();
-        const admissionNo = dialog.querySelector('#f-adm-no').value.trim();
         const rollNumber = dialog.querySelector('#f-roll-no').value.trim();
         const name = dialog.querySelector('#f-name').value.trim();
         const fatherName = dialog.querySelector('#f-father').value.trim();
@@ -435,28 +425,19 @@ function openStudentFormModal(existing, sessionId, classes, sections, allStudent
         const classId = dialog.querySelector('#f-class').value;
         const sectionId = dialog.querySelector('#f-section').value;
 
-        if (!studentId || !admissionNo || !rollNumber || !name || !classId || !sectionId) {
+        if (!studentId || !rollNumber || !name || !classId || !sectionId) {
           showToast('Please fill in all required fields.', 'error');
           return;
         }
 
-        // Uniqueness checks
         if (!existing && allStudents.some((s) => s.studentId.toLowerCase() === studentId.toLowerCase())) {
           showToast(`Student ID "${studentId}" already exists.`, 'error');
-          return;
-        }
-        const dupAdm = allStudents.find(
-          (s) => s.admissionNo.toLowerCase() === admissionNo.toLowerCase() && s.studentId !== studentId
-        );
-        if (dupAdm) {
-          showToast(`Admission Number "${admissionNo}" is already assigned to ${dupAdm.name}.`, 'error');
           return;
         }
 
         const now = new Date().toISOString();
         const studentRec = {
           studentId,
-          admissionNo,
           name,
           fatherName,
           motherName,
@@ -513,10 +494,9 @@ function openStudentProfileModal(student, allEnrollments, sessions, classes, sec
         }
         <div class="form-grid-2" style="flex:1;">
           <div><span class="field-hint">Student ID</span><div class="text-mono"><strong>${escapeHtml(student.studentId)}</strong></div></div>
-          <div><span class="field-hint">Admission Number</span><div class="text-mono"><strong>${escapeHtml(student.admissionNo)}</strong></div></div>
+          <div><span class="field-hint">Date of Birth</span><div class="text-mono">${formatDate(student.dob)}</div></div>
           <div><span class="field-hint">Father's Name</span><div>${escapeHtml(student.fatherName || '—')}</div></div>
           <div><span class="field-hint">Mother's Name</span><div>${escapeHtml(student.motherName || '—')}</div></div>
-          <div><span class="field-hint">Date of Birth</span><div class="text-mono">${formatDate(student.dob)}</div></div>
           <div><span class="field-hint">Gender / Status</span><div>${escapeHtml(student.gender || '—')} · ${escapeHtml(student.status || 'Active')}</div></div>
         </div>
       </div>
@@ -557,60 +537,160 @@ function openStudentProfileModal(student, allEnrollments, sessions, classes, sec
   });
 }
 
-function downloadStudentImportTemplate(sessionName, classes, sections) {
+function openStudentTemplateModal(activeSession, classes, sections, allStudents, allEnrollments) {
+  const initClsId = filterClassId || classes[0]?.id || '';
+  const getSecsFor = (cid) => sortByOrder(sections.filter((s) => s.classId === cid));
+
+  showModal({
+    title: 'Download Smart Student Excel Template',
+    size: 'sm',
+    bodyHtml: `
+      <p class="text-body" style="font-size:13px;">
+        Select the target Class &amp; Section once here so you don't have to repeat Class, Section, or Status on every Excel row.
+      </p>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="st-tpl-cls">Target Class</label>
+          <select id="st-tpl-cls">
+            ${classes.map((c) => `<option value="${c.id}" ${c.id === initClsId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            <option value="__MULTI__">Multiple Classes</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="st-tpl-sec">Target Section</label>
+          <select id="st-tpl-sec">
+            ${getSecsFor(initClsId)
+              .map((s) => `<option value="${s.id}" ${s.id === filterSectionId ? 'selected' : ''}>Section ${escapeHtml(s.name)}</option>`)
+              .join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field-hint" style="margin-top:10px;">
+        Includes only the 7 essential student fields: <strong>Student ID, Roll Number, Student Name, Father Name, Mother Name, Date of Birth, Gender</strong>.
+      </div>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-secondary" id="st-tpl-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="st-tpl-dl">Download Template (.xlsx)</button>
+    `,
+    onMount: (dialog) => {
+      dialog.querySelector('#st-tpl-cancel')?.addEventListener('click', closeModal);
+      const clsEl = dialog.querySelector('#st-tpl-cls');
+      const secEl = dialog.querySelector('#st-tpl-sec');
+
+      clsEl?.addEventListener('change', () => {
+        if (clsEl.value === '__MULTI__') {
+          secEl.innerHTML = `<option value="">From Excel Column</option>`;
+          secEl.disabled = true;
+        } else {
+          const secs = getSecsFor(clsEl.value);
+          secEl.disabled = false;
+          secEl.innerHTML = secs.map((s) => `<option value="${s.id}">Section ${escapeHtml(s.name)}</option>`).join('');
+        }
+      });
+
+      dialog.querySelector('#st-tpl-dl')?.addEventListener('click', () => {
+        const clsId = clsEl.value;
+        const secId = secEl.value;
+        const targetClass = clsId === '__MULTI__' ? null : classes.find((c) => c.id === clsId);
+        const targetSection = clsId === '__MULTI__' ? null : sections.find((s) => s.id === secId);
+        downloadStudentImportTemplate(activeSession, targetClass, targetSection, classes, sections, allStudents, allEnrollments);
+        closeModal();
+      });
+    },
+  });
+}
+
+function downloadStudentImportTemplate(session, targetClass, targetSection, classes, sections, allStudents, allEnrollments) {
   const wb = XLSX.utils.book_new();
-  const headers = [
-    'Student ID',
-    'Admission Number',
-    'Roll Number',
-    'Student Name',
-    'Father Name',
-    'Mother Name',
-    'Date of Birth (YYYY-MM-DD)',
-    'Gender',
-    'Class',
-    'Section',
-    'Status',
-  ];
-  const sampleRow = [
-    'SNMS-2026-201',
-    'ADM-2026-201',
-    '1',
-    'Sample Student Name',
-    'Father Full Name',
-    'Mother Full Name',
-    '2018-06-15',
-    'Female',
-    classes[0]?.name || 'Nursery',
-    'A',
-    'Active',
-  ];
+  const isSingleTarget = !!(targetClass && targetSection);
+
+  const nextNum = allStudents.length + 1;
+  const year = new Date().getFullYear();
+  const existingInTarget = isSingleTarget
+    ? allEnrollments.filter((e) => e.sessionId === session.id && e.classId === targetClass.id && e.sectionId === targetSection.id)
+    : [];
+  const nextRoll = existingInTarget.length + 1;
+
+  const headers = isSingleTarget
+    ? [
+        'Student ID',
+        'Roll Number',
+        'Student Name',
+        'Father Name',
+        'Mother Name',
+        'Date of Birth (YYYY-MM-DD)',
+        'Gender',
+      ]
+    : [
+        'Student ID',
+        'Roll Number',
+        'Student Name',
+        'Father Name',
+        'Mother Name',
+        'Date of Birth (YYYY-MM-DD)',
+        'Gender',
+        'Class',
+        'Section',
+      ];
+
+  const sampleId = `SNMS-${year}-${String(nextNum).padStart(3, '0')}`;
+  const sampleRow = isSingleTarget
+    ? [sampleId, String(nextRoll), 'REPLACE WITH STUDENT NAME', 'Father Full Name', 'Mother Full Name', '2018-06-15', 'Female']
+    : [sampleId, '1', 'REPLACE WITH STUDENT NAME', 'Father Full Name', 'Mother Full Name', '2018-06-15', 'Female', classes[0]?.name || 'Nursery', 'A'];
+
   const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
-  ws['!cols'] = headers.map(() => ({ wch: 20 }));
+  ws['!cols'] = headers.map((h) => ({ wch: h.includes('Name') || h.includes('Date') ? 24 : 16 }));
   XLSX.utils.book_append_sheet(wb, ws, 'Students');
 
+  const metaPayload = {
+    templateKind: 'students',
+    sessionId: session.id,
+    sessionName: session.name,
+    classId: targetClass?.id || '',
+    className: targetClass?.name || '',
+    sectionId: targetSection?.id || '',
+    sectionName: targetSection?.name || '',
+  };
+  const wsMeta = XLSX.utils.aoa_to_sheet([['META_JSON'], [JSON.stringify(metaPayload)]]);
+  XLSX.utils.book_append_sheet(wb, wsMeta, '_TemplateMeta');
+  wb.Workbook = { Sheets: [{}, {}, { Hidden: 1 }] };
+
   const instr = [
-    ['Sister Nivedita Model School — Student Import Template Instructions'],
-    ['Active Session', sessionName],
+    ['Sister Nivedita Model School — Smart Student Import Template'],
+    ['Academic Session', session.name],
+    ['Target Class', targetClass ? targetClass.name : 'Multiple (Use Class column)'],
+    ['Target Section', targetSection ? `Section ${targetSection.name}` : 'Multiple (Use Section column)'],
+    ['Default Status', 'Active (applied automatically)'],
     [''],
-    ['Valid Classes:', classes.map((c) => c.name).join(', ')],
-    ['Valid Sections:', Array.from(new Set(sections.map((s) => s.name))).join(', ')],
-    ['Rules:'],
+    ['RULES:'],
     ['1. Do not rename the column headers in the Students sheet.'],
-    ['2. Student ID and Admission Number must be unique for every student.'],
-    ['3. Date of Birth should be formatted as YYYY-MM-DD (e.g., 2018-06-15).'],
-    ['4. Delete the sample row before uploading real student records.'],
+    ['2. Student ID must be unique for every student (e.g., SNMS-2026-007).'],
+    ['3. Roll Number must be unique within the same Class & Section.'],
+    ['4. Date of Birth format: YYYY-MM-DD (Excel date cells are also automatically converted).'],
+    ['5. Gender values: Male, Female, or Other.'],
+    ['6. Overwrite row 2 (REPLACE WITH STUDENT NAME) or delete it before uploading.'],
+    ...(!isSingleTarget
+      ? [
+          ['Valid Classes:', classes.map((c) => c.name).join(', ')],
+          ['Valid Sections:', Array.from(new Set(sections.map((s) => s.name))).join(', ')],
+        ]
+      : []),
   ];
   const wsInstr = XLSX.utils.aoa_to_sheet(instr);
-  wsInstr['!cols'] = [{ wch: 28 }, { wch: 64 }];
+  wsInstr['!cols'] = [{ wch: 24 }, { wch: 64 }];
   XLSX.utils.book_append_sheet(wb, wsInstr, 'Instructions');
+  wb.Workbook = { Sheets: [{}, { Hidden: 1 }, {}] };
 
+  const label = isSingleTarget
+    ? `${sanitizeFilename(targetClass.name)}_${sanitizeFilename(targetSection.name)}_${sanitizeFilename(session.name)}`
+    : sanitizeFilename(session.name);
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   downloadBlob(
     new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `SNMS_Student_Import_Template_${sanitizeFilename(sessionName)}.xlsx`
+    `SNMS_Students_Template_${label}.xlsx`
   );
-  showToast('Student import Excel template downloaded.', 'success');
+  showToast('Smart student import template downloaded.', 'success');
 }
 
 function exportStudentsToExcel(rows, sessionName) {
@@ -620,7 +700,6 @@ function exportStudentsToExcel(rows, sessionName) {
   }
   const data = rows.map((r) => ({
     'Student ID': r.studentId,
-    'Admission Number': r.admissionNo,
     'Roll Number': r.rollNumber,
     'Student Name': r.name,
     'Father Name': r.fatherName || '',
@@ -642,10 +721,63 @@ function exportStudentsToExcel(rows, sessionName) {
   showToast(`Exported ${rows.length} student record(s) to Excel.`, 'success');
 }
 
-async function handleStudentExcelImport(file, sessionId, classes, sections, existingStudents, onDone) {
+function parseExcelDateCell(rawVal) {
+  if (rawVal === null || rawVal === undefined || rawVal === '') return '';
+  if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+    const parsed = XLSX.SSF?.parse_date_code ? XLSX.SSF.parse_date_code(rawVal) : null;
+    if (parsed && parsed.y && parsed.m && parsed.d) {
+      return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+    }
+  }
+  const str = String(rawVal).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const dmy = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  return str;
+}
+
+function normalizeGenderCell(rawVal) {
+  const s = String(rawVal || '').trim().toLowerCase();
+  if (!s) return 'Male';
+  if (s === 'm' || s === 'male' || s === 'boy') return 'Male';
+  if (s === 'f' || s === 'female' || s === 'girl') return 'Female';
+  if (s === 'o' || s === 'other') return 'Other';
+  return null;
+}
+
+async function handleStudentExcelImport(file, activeSession, classes, sections, existingStudents, onDone) {
   try {
     const ab = await file.arrayBuffer();
     const wb = XLSX.read(ab, { type: 'array' });
+
+    // Read optional embedded _TemplateMeta
+    let meta = null;
+    if (wb.SheetNames.includes('_TemplateMeta')) {
+      try {
+        const metaMatrix = XLSX.utils.sheet_to_json(wb.Sheets['_TemplateMeta'], { header: 1, defval: '' });
+        if (metaMatrix[1]?.[0]) {
+          meta = JSON.parse(String(metaMatrix[1][0]));
+        }
+      } catch (_) {
+        meta = null;
+      }
+    }
+
+    if (meta && meta.templateKind && meta.templateKind !== 'students') {
+      showToast('Wrong template file: this workbook is for Marks/Co-Scholastic, not Student Master.', 'error', 5000);
+      return;
+    }
+    if (meta?.sessionId && meta.sessionId !== activeSession.id) {
+      showToast(
+        `Session mismatch: this template was downloaded for "${meta.sessionName}", but active session is "${activeSession.name}".`,
+        'error',
+        5500
+      );
+      return;
+    }
+
     const sheetName = wb.SheetNames.includes('Students') ? 'Students' : wb.SheetNames[0];
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
     if (rows.length === 0) {
@@ -654,66 +786,89 @@ async function handleStudentExcelImport(file, sessionId, classes, sections, exis
     }
 
     const classByName = new Map(classes.map((c) => [c.name.trim().toLowerCase(), c]));
+    const classById = new Map(classes.map((c) => [c.id, c]));
+    const sectionById = new Map(sections.map((s) => [s.id, s]));
     const existingById = new Map(existingStudents.map((s) => [s.studentId.toLowerCase(), s]));
-    const existingByAdm = new Map(existingStudents.map((s) => [s.admissionNo.toLowerCase(), s]));
 
     const validRecords = [];
     const errors = [];
     const seenIds = new Set();
-    const seenAdm = new Set();
+    const seenClassSecRoll = new Set();
 
     rows.forEach((raw, idx) => {
       const rowNum = idx + 2;
       const studentId = String(raw['Student ID'] || raw['StudentID'] || '').trim();
-      const admissionNo = String(raw['Admission Number'] || raw['Admission No'] || raw['Admission No.'] || '').trim();
       const rollNumber = String(raw['Roll Number'] || raw['Roll'] || '').trim();
       const name = String(raw['Student Name'] || raw['Name'] || '').trim();
       const fatherName = String(raw['Father Name'] || '').trim();
       const motherName = String(raw['Mother Name'] || '').trim();
-      const dob = String(raw['Date of Birth (YYYY-MM-DD)'] || raw['Date of Birth'] || raw['DOB'] || '').trim();
-      const gender = String(raw['Gender'] || 'Male').trim();
-      const className = String(raw['Class'] || '').trim();
-      const sectionName = String(raw['Section'] || 'A').trim();
+      const dob = parseExcelDateCell(raw['Date of Birth (YYYY-MM-DD)'] ?? raw['Date of Birth'] ?? raw['DOB'] ?? '');
+      const genderRaw = raw['Gender'] ?? 'Male';
+      const gender = normalizeGenderCell(genderRaw);
+
+      if (!studentId && !name && !rollNumber) return; // skip blank trailing row
+
+      if (name.toUpperCase() === 'REPLACE WITH STUDENT NAME' || studentId.toUpperCase().startsWith('SAMPLE-')) {
+        errors.push(`Row ${rowNum}: Sample placeholder row was not replaced or removed.`);
+        return;
+      }
+
+      let cls = meta?.classId ? classById.get(meta.classId) : null;
+      let sec = meta?.sectionId ? sectionById.get(meta.sectionId) : null;
+
+      if (!cls) {
+        const className = String(raw['Class'] || '').trim();
+        if (!className) {
+          errors.push(`Row ${rowNum}: Missing Class (not set in template metadata or Class column).`);
+          return;
+        }
+        cls = classByName.get(className.toLowerCase());
+        if (!cls) {
+          errors.push(`Row ${rowNum}: Unknown class "${className}".`);
+          return;
+        }
+      }
+
+      if (!sec) {
+        const sectionName = String(raw['Section'] || 'A').trim();
+        sec = sections.find(
+          (s) => s.classId === cls.id && s.name.trim().toLowerCase() === sectionName.toLowerCase()
+        );
+        if (!sec) {
+          errors.push(`Row ${rowNum}: Section "${sectionName}" does not exist under class "${cls.name}".`);
+          return;
+        }
+      }
+
       const status = String(raw['Status'] || 'Active').trim() === 'Inactive' ? 'Inactive' : 'Active';
 
-      if (!studentId || !admissionNo || !name || !className) {
-        errors.push(`Row ${rowNum}: Missing required field (Student ID, Admission Number, Student Name, or Class).`);
+      if (!studentId || !name || !rollNumber) {
+        errors.push(`Row ${rowNum}: Missing required field (Student ID, Roll Number, or Student Name).`);
+        return;
+      }
+      if (!gender) {
+        errors.push(`Row ${rowNum}: Invalid Gender "${genderRaw}" (use Male, Female, or Other).`);
         return;
       }
       if (seenIds.has(studentId.toLowerCase())) {
         errors.push(`Row ${rowNum}: Duplicate Student ID "${studentId}" in uploaded file.`);
         return;
       }
-      if (seenAdm.has(admissionNo.toLowerCase())) {
-        errors.push(`Row ${rowNum}: Duplicate Admission Number "${admissionNo}" in uploaded file.`);
-        return;
-      }
-      const cls = classByName.get(className.toLowerCase());
-      if (!cls) {
-        errors.push(`Row ${rowNum}: Unknown class "${className}".`);
-        return;
-      }
-      const sec = sections.find(
-        (s) => s.classId === cls.id && s.name.trim().toLowerCase() === sectionName.toLowerCase()
-      );
-      if (!sec) {
-        errors.push(`Row ${rowNum}: Section "${sectionName}" does not exist under class "${cls.name}".`);
-        return;
-      }
-      const admConflict = existingByAdm.get(admissionNo.toLowerCase());
-      if (admConflict && admConflict.studentId.toLowerCase() !== studentId.toLowerCase()) {
-        errors.push(`Row ${rowNum}: Admission No. "${admissionNo}" already belongs to ${admConflict.studentId}.`);
+      const rollKey = `${cls.id}__${sec.id}__${rollNumber.toLowerCase()}`;
+      if (seenClassSecRoll.has(rollKey)) {
+        errors.push(`Row ${rowNum}: Duplicate Roll Number "${rollNumber}" in ${cls.name} — Section ${sec.name}.`);
         return;
       }
 
       seenIds.add(studentId.toLowerCase());
-      seenAdm.add(admissionNo.toLowerCase());
+      seenClassSecRoll.add(rollKey);
       const prev = existingById.get(studentId.toLowerCase());
       validRecords.push({
         isExisting: !!prev,
+        className: cls.name,
+        sectionName: sec.name,
         student: {
           studentId,
-          admissionNo,
           name,
           fatherName,
           motherName,
@@ -725,12 +880,12 @@ async function handleStudentExcelImport(file, sessionId, classes, sections, exis
           updatedAt: new Date().toISOString(),
         },
         enrollment: {
-          id: `${sessionId}__${studentId}`,
+          id: `${activeSession.id}__${studentId}`,
           studentId,
-          sessionId,
+          sessionId: activeSession.id,
           classId: cls.id,
           sectionId: sec.id,
-          rollNumber: rollNumber || String(idx + 1),
+          rollNumber,
           status,
           createdAt: new Date().toISOString(),
         },
@@ -745,10 +900,10 @@ async function handleStudentExcelImport(file, sessionId, classes, sections, exis
       size: 'lg',
       bodyHtml: `
         <div class="grid-4" style="margin-bottom:14px;">
-          <div class="stat-card"><span class="stat-label">Total Rows</span><span class="stat-value">${rows.length}</span></div>
           <div class="stat-card"><span class="stat-label">Valid New</span><span class="stat-value">${newCount}</span></div>
           <div class="stat-card"><span class="stat-label">Existing Updates</span><span class="stat-value">${updCount}</span></div>
-          <div class="stat-card"><span class="stat-label">Errors</span><span class="stat-value">${errors.length}</span></div>
+          <div class="stat-card"><span class="stat-label">Target Scope</span><span class="stat-value" style="font-size:15px;">${meta?.className ? escapeHtml(`${meta.className} / ${meta.sectionName}`) : 'Multi-Class'}</span></div>
+          <div class="stat-card"><span class="stat-label">Errors</span><span class="stat-value" style="color:${errors.length > 0 ? 'var(--status-danger)' : 'var(--text-muted)'};">${errors.length}</span></div>
         </div>
         ${
           errors.length > 0
@@ -771,7 +926,7 @@ async function handleStudentExcelImport(file, sessionId, classes, sections, exis
         <div class="table-wrap" style="max-height:260px;overflow-y:auto;">
           <table class="data-table compact">
             <thead>
-              <tr><th>Student ID</th><th>Admission No.</th><th>Name</th><th>Roll</th><th>Status</th></tr>
+              <tr><th>Student ID</th><th>Roll</th><th>Name</th><th>Class / Sec</th><th>DOB</th><th>State</th></tr>
             </thead>
             <tbody>
               ${validRecords
@@ -780,9 +935,10 @@ async function handleStudentExcelImport(file, sessionId, classes, sections, exis
                   (v) => `
                 <tr>
                   <td class="text-mono">${escapeHtml(v.student.studentId)}</td>
-                  <td class="text-mono">${escapeHtml(v.student.admissionNo)}</td>
-                  <td>${escapeHtml(v.student.name)}</td>
                   <td class="text-mono">${escapeHtml(v.enrollment.rollNumber)}</td>
+                  <td>${escapeHtml(v.student.name)}</td>
+                  <td>${escapeHtml(v.className)} / ${escapeHtml(v.sectionName)}</td>
+                  <td class="text-mono">${escapeHtml(v.student.dob || '—')}</td>
                   <td>${v.isExisting ? '<span class="status-text status-warn">Existing</span>' : '<span class="status-text status-ok">New</span>'}</td>
                 </tr>`
                 )
@@ -837,7 +993,7 @@ async function openPromoteStudentsModal(currentSessionId, sessions, classes, sec
     size: 'md',
     bodyHtml: `
       <p class="text-body" style="font-size:13px;">
-        Promotes enrolled students by creating new session enrollments while preserving their permanent Student ID, Admission Number, and historical academic records. Master student records are never duplicated.
+        Promotes enrolled students by creating new session enrollments while preserving their permanent Student ID and historical academic records. Master student records are never duplicated.
       </p>
       <div class="form-grid-2" style="margin-bottom:14px;">
         <div class="field">

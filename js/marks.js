@@ -11,7 +11,6 @@ import {
   roundNumber,
   showToast,
   sortByOrder,
-  todayISO,
 } from './utilities.js';
 
 let currentTab = 'scholastic';
@@ -382,12 +381,18 @@ async function renderScholasticEntry(container, appContext, classes, classSectio
 }
 
 async function renderCoScholasticEntry(container, appContext, classes, classSections) {
-  const [students, reportFields, existingGrades, existingAtt] = await Promise.all([
+  const [students, exams, reportFields, existingGrades, existingAtt] = await Promise.all([
     getEnrolledStudents(appContext.activeSessionId, selClassId, selSectionId),
+    getExaminationsForClass(selClassId),
     getAll('reportFields'),
     getAll('studentGrades'),
     getAll('studentAttendance'),
   ]);
+
+  if (!selExamId || !exams.some((e) => e.id === selExamId)) {
+    selExamId = exams[0]?.id || '';
+  }
+
   const coFields = sortByOrder(reportFields.filter((f) => f.group === 'coScholastic' && f.active !== false));
   const discFields = sortByOrder(reportFields.filter((f) => f.group === 'discipline' && f.active !== false));
   const allEvalFields = [...coFields, ...discFields];
@@ -410,18 +415,26 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
             ${classSections.map((s) => `<option value="${s.id}" ${s.id === selSectionId ? 'selected' : ''}>Section ${escapeHtml(s.name)}</option>`).join('')}
           </select>
         </div>
+        <div class="field">
+          <label for="co-exam">Examination Term</label>
+          <select id="co-exam">
+            ${exams.map((e) => `<option value="${e.id}" ${e.id === selExamId ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('')}
+          </select>
+        </div>
         <div class="field" style="width:160px;">
           <label for="co-default-days">Set Working Days (All)</label>
-          <input type="number" id="co-default-days" min="1" placeholder="e.g., 198" />
+          <input type="number" id="co-default-days" min="1" placeholder="e.g., 100" />
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-working-days">Apply</button>
         <div class="toolbar-spacer"></div>
-        <button type="button" class="btn btn-primary" id="btn-save-coscholastic">Save All Changes</button>
+        <button type="button" class="btn btn-primary" id="btn-save-coscholastic" ${students.length === 0 || exams.length === 0 ? 'disabled' : ''}>Save All Changes</button>
       </div>
 
       ${
         students.length === 0
           ? `<div class="empty-state"><h3>No Students Enrolled</h3><p>Add students to this class and section first.</p></div>`
+          : exams.length === 0
+          ? `<div class="empty-state"><h3>No Examination Terms</h3><p>Configure active examination terms for this class in Academic Setup first.</p></div>`
           : `
       <div class="table-wrap">
         <table class="data-table compact bordered">
@@ -433,14 +446,13 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
               <th class="center" style="min-width:86px;">Working Days</th>
               <th class="center" style="min-width:86px;">Attend Days</th>
               <th class="num" style="min-width:74px;">Att. %</th>
-              <th style="min-width:190px;">Remarks</th>
-              <th style="min-width:130px;">Issue Date</th>
+              <th style="min-width:210px;">Remarks (Optional)</th>
             </tr>
           </thead>
           <tbody>
             ${students
               .map((st) => {
-                const key = `${appContext.activeSessionId}__${st.studentId}`;
+                const key = `${appContext.activeSessionId}__${selExamId}__${st.studentId}`;
                 const gRec = gradeMap.get(key);
                 const aRec = attMap.get(key);
                 const totalDays = aRec?.totalWorkingDays ?? '';
@@ -474,10 +486,7 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
                     </td>
                     <td class="num text-mono"><span class="co-att-pct">${pct}</span></td>
                     <td>
-                      <input type="text" class="co-remarks" value="${escapeHtml(gRec?.remarks || '')}" placeholder="Teacher remarks" />
-                    </td>
-                    <td>
-                      <input type="date" class="co-issue-date" value="${escapeHtml(gRec?.issueDate || todayISO())}" />
+                      <input type="text" class="co-remarks" value="${escapeHtml(gRec?.remarks || '')}" placeholder="Optional remarks (leave blank if none)" />
                     </td>
                   </tr>`;
               })
@@ -498,6 +507,10 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
   });
   container.querySelector('#co-section')?.addEventListener('change', (e) => {
     selSectionId = e.target.value;
+    rerender();
+  });
+  container.querySelector('#co-exam')?.addEventListener('change', (e) => {
+    selExamId = e.target.value;
     rerender();
   });
 
@@ -542,6 +555,10 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
   });
 
   container.querySelector('#btn-save-coscholastic')?.addEventListener('click', async () => {
+    if (!selExamId) {
+      showToast('Select an examination term first.', 'warning');
+      return;
+    }
     const rows = Array.from(container.querySelectorAll('tr[data-co-student]'));
     const gradeRecs = [];
     const attRecs = [];
@@ -549,13 +566,12 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
 
     for (const tr of rows) {
       const studentId = tr.dataset.coStudent;
-      const recId = `${appContext.activeSessionId}__${studentId}`;
+      const recId = `${appContext.activeSessionId}__${selExamId}__${studentId}`;
       const grades = {};
       tr.querySelectorAll('.co-grade-sel').forEach((sel) => {
         if (sel.value) grades[sel.dataset.fieldId] = sel.value;
       });
       const remarks = tr.querySelector('.co-remarks')?.value.trim() || '';
-      const issueDate = tr.querySelector('.co-issue-date')?.value || todayISO();
 
       const tRaw = tr.querySelector('.co-total-days')?.value.trim() || '';
       const aRaw = tr.querySelector('.co-attend-days')?.value.trim() || '';
@@ -569,6 +585,7 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
         attRecs.push({
           id: recId,
           sessionId: appContext.activeSessionId,
+          examId: selExamId,
           studentId,
           totalWorkingDays: t,
           attendDays: a,
@@ -578,10 +595,10 @@ async function renderCoScholasticEntry(container, appContext, classes, classSect
       gradeRecs.push({
         id: recId,
         sessionId: appContext.activeSessionId,
+        examId: selExamId,
         studentId,
         grades,
         remarks,
-        issueDate,
       });
     }
 

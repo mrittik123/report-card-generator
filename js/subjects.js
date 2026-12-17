@@ -237,7 +237,7 @@ async function ensureSubjectComponentsForClass(classId, subjectIds) {
               ? 10
               : isNursery && c.id === 'comp_project'
               ? 10
-              : isNursery && c.id === 'comp_halfyearly'
+              : isNursery && c.id === 'comp_written'
               ? 60
               : c.defaultMaxMarks;
           toAdd.push({

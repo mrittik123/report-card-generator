@@ -267,7 +267,7 @@ export async function renderComponentsTab(container) {
       comp_notebook: 10,
       comp_project: 10,
       comp_sea: 10,
-      comp_halfyearly: 60,
+      comp_written: 60,
     });
   });
 
@@ -276,7 +276,7 @@ export async function renderComponentsTab(container) {
       comp_pretest: 10,
       comp_notebook: 5,
       comp_project: 5,
-      comp_halfyearly: 80,
+      comp_written: 80,
     });
   });
 

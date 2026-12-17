@@ -286,10 +286,10 @@ export function get_Current_Session_Id() {
 
 export function get_Current_Exam_Ids() {
   if (!initialConfig.examinations || initialConfig.examinations.length === 0) {
-    return null;
+    return ["exam_term1", "exam_term2"];
   }
-  var activeExams = initialConfig.examinations.filter((e) => e.isActive);
-  if (activeExams === undefined || activeExams.length === 0) {
+  const activeExams = initialConfig.examinations.filter((e) => e.isActive);
+  if (activeExams.length === 0) {
     return initialConfig.examinations.map((e) => e.id);
   }
   return activeExams.map((e) => e.id);
@@ -297,14 +297,15 @@ export function get_Current_Exam_Ids() {
 
 export function buildDemoStudentRecords() {
   const sessionId = get_Current_Session_Id() || "sess_2026_2027";
-  const examIds = get_Current_Exam_Ids() || "exam_annual";
+  const examIds = get_Current_Exam_Ids();
+  const term1Id = examIds[0] || "exam_term1";
+  const term2Id = examIds[1] || term1Id;
 
   const now = new Date().toISOString();
 
   const students = [
     {
       studentId: "SNMS-2026-001",
-      admissionNo: "ADM-2026-001",
       name: "Aarav Chatterjee",
       fatherName: "Subhajit Chatterjee",
       motherName: "Moumita Chatterjee",
@@ -316,7 +317,6 @@ export function buildDemoStudentRecords() {
     },
     {
       studentId: "SNMS-2026-002",
-      admissionNo: "ADM-2026-002",
       name: "Diya Mukherjee",
       fatherName: "Debashis Mukherjee",
       motherName: "Sanchita Mukherjee",
@@ -328,7 +328,6 @@ export function buildDemoStudentRecords() {
     },
     {
       studentId: "SNMS-2026-003",
-      admissionNo: "ADM-2026-003",
       name: "Rohan Sen",
       fatherName: "Anirban Sen",
       motherName: "Piyali Sen",
@@ -340,7 +339,6 @@ export function buildDemoStudentRecords() {
     },
     {
       studentId: "SNMS-2026-101",
-      admissionNo: "ADM-2023-101",
       name: "Ananya Ghosh",
       fatherName: "Tapas Ghosh",
       motherName: "Rina Ghosh",
@@ -352,7 +350,6 @@ export function buildDemoStudentRecords() {
     },
     {
       studentId: "SNMS-2026-102",
-      admissionNo: "ADM-2023-102",
       name: "Soumya Banerjee",
       fatherName: "Arindam Banerjee",
       motherName: "Sukla Banerjee",
@@ -364,7 +361,6 @@ export function buildDemoStudentRecords() {
     },
     {
       studentId: "SNMS-2026-103",
-      admissionNo: "ADM-2023-103",
       name: "Rituja Das",
       fatherName: "Pradip Das",
       motherName: "Soma Das",
@@ -534,7 +530,7 @@ export function buildDemoStudentRecords() {
     "comp_pretest",
     "comp_notebook",
     "comp_project",
-    "comp_halfyearly",
+    "comp_written",
   ];
   for (const [sid, subjs] of Object.entries(std4Scores)) {
     for (const [subId, arr] of Object.entries(subjs)) {
@@ -544,161 +540,101 @@ export function buildDemoStudentRecords() {
     }
   }
 
-  const studentGrades = [
+  const demoProfiles = [
     {
-      id: `${sessionId}__SNMS-2026-001`,
-      sessionId,
       studentId: "SNMS-2026-001",
-      grades: {
-        rf_coschol_work: "A",
-        rf_coschol_art: "A",
-        rf_coschol_health: "A",
-        rf_coschol_life: "B",
-        rf_disc_reg: "A",
-        rf_disc_sinc: "A",
-        rf_disc_behav: "A",
-        rf_disc_rules: "A",
-      },
-      remarks:
-        "Cheerful, attentive learner who participates enthusiastically in class activities.",
-      issueDate: "2027-03-25",
+      t1Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "B", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t2Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t1Remarks: "Curious and energetic in group activities.",
+      t2Remarks: "Cheerful, attentive learner who participates enthusiastically in class activities.",
+      t1Att: [98, 88],
+      t2Att: [100, 90],
     },
     {
-      id: `${sessionId}__SNMS-2026-002`,
-      sessionId,
       studentId: "SNMS-2026-002",
-      grades: {
-        rf_coschol_work: "A",
-        rf_coschol_art: "A",
-        rf_coschol_health: "A",
-        rf_coschol_life: "A",
-        rf_disc_reg: "A",
-        rf_disc_sinc: "A",
-        rf_disc_behav: "A",
-        rf_disc_rules: "A",
-      },
-      remarks:
-        "Outstanding progress across all foundational subjects and creative activities.",
-      issueDate: "2027-03-25",
+      t1Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t2Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t1Remarks: "Very neat work and consistent focus.",
+      t2Remarks: "Outstanding progress across all foundational subjects and creative activities.",
+      t1Att: [98, 92],
+      t2Att: [100, 94],
     },
     {
-      id: `${sessionId}__SNMS-2026-003`,
-      sessionId,
       studentId: "SNMS-2026-003",
-      grades: {
-        rf_coschol_work: "B",
-        rf_coschol_art: "A",
-        rf_coschol_health: "A",
-        rf_coschol_life: "B",
-        rf_disc_reg: "B",
-        rf_disc_sinc: "A",
-        rf_disc_behav: "A",
-        rf_disc_rules: "A",
-      },
-      remarks:
-        "Steady improvement shown throughout the year. Keep practicing reading daily.",
-      issueDate: "2027-03-25",
+      t1Grades: { rf_coschol_work: "B", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "B", rf_disc_reg: "B", rf_disc_sinc: "B", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t2Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "B", rf_disc_reg: "B", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t1Remarks: "Developing good classroom habits.",
+      t2Remarks: "Steady improvement shown throughout the year. Keep practicing reading daily.",
+      t1Att: [98, 80],
+      t2Att: [100, 85],
     },
     {
-      id: `${sessionId}__SNMS-2026-101`,
-      sessionId,
       studentId: "SNMS-2026-101",
-      grades: {
-        rf_coschol_work: "A",
-        rf_coschol_art: "A",
-        rf_coschol_health: "B",
-        rf_coschol_life: "A",
-        rf_disc_reg: "A",
-        rf_disc_sinc: "A",
-        rf_disc_behav: "A",
-        rf_disc_rules: "A",
-      },
-      remarks:
-        "Very good academic performance with strong analytical skills in Mathematics.",
-      issueDate: "2027-03-25",
+      t1Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "B", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t2Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t1Remarks: "Strong participation in mathematics.",
+      t2Remarks: "Very good academic performance with strong analytical skills in Mathematics.",
+      t1Att: [98, 82],
+      t2Att: [100, 86],
     },
     {
-      id: `${sessionId}__SNMS-2026-102`,
-      sessionId,
       studentId: "SNMS-2026-102",
-      grades: {
-        rf_coschol_work: "B",
-        rf_coschol_art: "B",
-        rf_coschol_health: "A",
-        rf_coschol_life: "A",
-        rf_disc_reg: "A",
-        rf_disc_sinc: "B",
-        rf_disc_behav: "A",
-        rf_disc_rules: "A",
-      },
-      remarks:
-        "Good effort and disciplined conduct. Regular revision will further boost scores.",
-      issueDate: "2027-03-25",
+      t1Grades: { rf_coschol_work: "B", rf_coschol_art: "B", rf_coschol_health: "A", rf_coschol_life: "B", rf_disc_reg: "A", rf_disc_sinc: "B", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t2Grades: { rf_coschol_work: "B", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "B", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t1Remarks: "Polite and disciplined student.",
+      t2Remarks: "Good effort and disciplined conduct. Regular revision will further boost scores.",
+      t1Att: [98, 84],
+      t2Att: [100, 88],
     },
     {
-      id: `${sessionId}__SNMS-2026-103`,
-      sessionId,
       studentId: "SNMS-2026-103",
-      grades: {
-        rf_coschol_work: "A",
-        rf_coschol_art: "A",
-        rf_coschol_health: "A",
-        rf_coschol_life: "A",
-        rf_disc_reg: "A",
-        rf_disc_sinc: "A",
-        rf_disc_behav: "A",
-        rf_disc_rules: "A",
-      },
-      remarks:
-        "Excellent all-round performance. Consistent, sincere, and well-mannered student.",
-      issueDate: "2027-03-25",
+      t1Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t2Grades: { rf_coschol_work: "A", rf_coschol_art: "A", rf_coschol_health: "A", rf_coschol_life: "A", rf_disc_reg: "A", rf_disc_sinc: "A", rf_disc_behav: "A", rf_disc_rules: "A" },
+      t1Remarks: "Consistently high quality classwork.",
+      t2Remarks: "Excellent all-round performance. Consistent, sincere, and well-mannered student.",
+      t1Att: [98, 95],
+      t2Att: [100, 96],
     },
   ];
 
-  const studentAttendance = [
-    {
-      id: `${sessionId}__SNMS-2026-001`,
+  const studentGrades = [];
+  const studentAttendance = [];
+  for (const p of demoProfiles) {
+    studentGrades.push({
+      id: `${sessionId}__${term1Id}__${p.studentId}`,
       sessionId,
-      studentId: "SNMS-2026-001",
-      totalWorkingDays: 198,
-      attendDays: 178,
-    },
-    {
-      id: `${sessionId}__SNMS-2026-002`,
+      examId: term1Id,
+      studentId: p.studentId,
+      grades: p.t1Grades,
+      remarks: p.t1Remarks,
+    });
+    studentAttendance.push({
+      id: `${sessionId}__${term1Id}__${p.studentId}`,
       sessionId,
-      studentId: "SNMS-2026-002",
-      totalWorkingDays: 198,
-      attendDays: 186,
-    },
-    {
-      id: `${sessionId}__SNMS-2026-003`,
-      sessionId,
-      studentId: "SNMS-2026-003",
-      totalWorkingDays: 198,
-      attendDays: 165,
-    },
-    {
-      id: `${sessionId}__SNMS-2026-101`,
-      sessionId,
-      studentId: "SNMS-2026-101",
-      totalWorkingDays: 198,
-      attendDays: 168,
-    },
-    {
-      id: `${sessionId}__SNMS-2026-102`,
-      sessionId,
-      studentId: "SNMS-2026-102",
-      totalWorkingDays: 198,
-      attendDays: 172,
-    },
-    {
-      id: `${sessionId}__SNMS-2026-103`,
-      sessionId,
-      studentId: "SNMS-2026-103",
-      totalWorkingDays: 198,
-      attendDays: 191,
-    },
-  ];
+      examId: term1Id,
+      studentId: p.studentId,
+      totalWorkingDays: p.t1Att[0],
+      attendDays: p.t1Att[1],
+    });
+    if (term2Id !== term1Id) {
+      studentGrades.push({
+        id: `${sessionId}__${term2Id}__${p.studentId}`,
+        sessionId,
+        examId: term2Id,
+        studentId: p.studentId,
+        grades: p.t2Grades,
+        remarks: p.t2Remarks,
+      });
+      studentAttendance.push({
+        id: `${sessionId}__${term2Id}__${p.studentId}`,
+        sessionId,
+        examId: term2Id,
+        studentId: p.studentId,
+        totalWorkingDays: p.t2Att[0],
+        attendDays: p.t2Att[1],
+      });
+    }
+  }
 
   return {
     students,
@@ -716,7 +652,10 @@ export function buildDemoStudentRecords() {
 export async function seedInitialDataIfNeeded() {
   await openDB();
   const initialized = await getMetadata("initialized", false);
-  if (initialized) return false;
+  if (initialized) {
+    await upgradeExistingDataIfNeeded();
+    return false;
+  }
 
   const { classSubjects, subjectComponents } = buildInitialAcademicRecords();
   const demo = buildDemoStudentRecords();
@@ -778,6 +717,88 @@ export async function seedInitialDataIfNeeded() {
 
   await replaceAllStoresAtomic(payload);
   return true;
+}
+
+/**
+ * Idempotent in-place data upgrade for existing browsers moving from schema < 3 to v3:
+ * - Removes deprecated admissionNo from students
+ * - Converts session-level studentGrades & studentAttendance into exam-wise records
+ * - Removes deprecated issueDate from studentGrades
+ */
+async function upgradeExistingDataIfNeeded() {
+  const currentVer = Number(await getMetadata("schemaVersion", 1));
+  if (currentVer >= DB_VERSION) return;
+
+  const [students, exams, grades, attendance] = await Promise.all([
+    getAll("students"),
+    getAll("examinations"),
+    getAll("studentGrades"),
+    getAll("studentAttendance"),
+  ]);
+
+  const activeExamIds = exams.filter((e) => e.isActive !== false).map((e) => e.id);
+  const fallbackExamIds = activeExamIds.length > 0 ? activeExamIds : ["exam_term1"];
+
+  const cleanedStudents = students.map((s) => {
+    const copy = { ...s };
+    delete copy.admissionNo;
+    return copy;
+  });
+
+  const nextGrades = [];
+  for (const g of grades) {
+    const clean = { ...g };
+    delete clean.issueDate;
+    if (clean.examId) {
+      nextGrades.push(clean);
+    } else {
+      for (const exId of fallbackExamIds) {
+        nextGrades.push({
+          ...clean,
+          id: `${clean.sessionId}__${exId}__${clean.studentId}`,
+          examId: exId,
+        });
+      }
+    }
+  }
+
+  const nextAtt = [];
+  for (const a of attendance) {
+    if (a.examId) {
+      nextAtt.push(a);
+    } else {
+      const primaryExId = fallbackExamIds[0];
+      nextAtt.push({
+        ...a,
+        id: `${a.sessionId}__${primaryExId}__${a.studentId}`,
+        examId: primaryExId,
+      });
+    }
+  }
+
+  await runTransaction(
+    ["students", "studentGrades", "studentAttendance", "applicationMetadata"],
+    "readwrite",
+    (tx) => {
+      const stStore = tx.objectStore("students");
+      stStore.clear();
+      cleanedStudents.forEach((s) => stStore.put(s));
+
+      const grStore = tx.objectStore("studentGrades");
+      grStore.clear();
+      nextGrades.forEach((g) => grStore.put(g));
+
+      const atStore = tx.objectStore("studentAttendance");
+      atStore.clear();
+      nextAtt.forEach((a) => atStore.put(a));
+
+      tx.objectStore("applicationMetadata").put({
+        key: "schemaVersion",
+        value: DB_VERSION,
+        updatedAt: new Date().toISOString(),
+      });
+    },
+  );
 }
 
 export async function clearStudentDataOnly() {
