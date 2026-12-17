@@ -1,186 +1,263 @@
-/* A4 Report Card Live Preview Styling — Sister Nivedita Model School */
+/* A4 Report Card Live Preview — Sister Nivedita Model School
+   Modern, readable, overflow-safe. Sizes are chosen to match the PDF
+   (1pt = 1.333px), so what you see here is what prints. */
+
+:root {
+  --rc-navy: #1e3a8a;
+  --rc-navy-soft: #eff6ff;
+  --rc-head-bg: #dbeafe;
+  --rc-ink: #0f172a;
+  --rc-muted: #475569;
+  --rc-line: #94a3b8;
+  --rc-line-soft: #cbd5e1;
+  --rc-zebra: #f8fafc;
+  --rc-total-bg: #f1f5f9;
+}
+
+/* ---------- Viewport & sheet ---------- */
 
 .rc-preview-viewport {
   background: #e2e8f0;
-  padding: 20px;
-  border-radius: 8px;
+  padding: 24px;
+  border-radius: 12px;
   overflow-x: auto;
   display: flex;
   justify-content: center;
 }
 
 .rc-sheet {
+  box-sizing: border-box;
+  flex-shrink: 0;
   width: 210mm;
   min-height: 297mm;
   background: #ffffff;
-  color: #0f172a;
-  padding: 12mm 14mm;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
-  font-family: 'Public Sans', 'Segoe UI', Arial, sans-serif;
-  font-size: 11px;
-  line-height: 1.38;
+  color: var(--rc-ink);
+  padding: 12mm;
+  border: 1px solid var(--rc-line-soft);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+  font-family: "Public Sans", "Inter", "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
   display: flex;
   flex-direction: column;
 }
 
+/* Double institutional frame: thick outer + thin inner line */
 .rc-outer-frame {
-  border: 2px solid #1e3a8a;
-  padding: 10px 12px;
+  box-sizing: border-box;
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  padding: 5mm 4mm;
+  border: 2px solid var(--rc-navy);
+  outline: 1px solid var(--rc-navy);
+  outline-offset: -5px;
+  overflow: hidden; /* nothing can ever cross the border */
 }
+
+/* ---------- Header ---------- */
 
 .rc-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid #1e3a8a;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--rc-navy);
 }
 
 .rc-logo {
-  width: 60px;
-  height: 60px;
+  width: 68px;
+  height: 68px;
   object-fit: contain;
   flex-shrink: 0;
 }
 
 .rc-header-center {
   flex: 1;
+  min-width: 0;
   text-align: center;
 }
 
 .rc-school-name {
   margin: 0;
-  font-size: 18px;
+  font-size: 23px;
   font-weight: 800;
-  color: #1e3a8a;
+  line-height: 1.2;
+  color: var(--rc-navy);
   letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .rc-school-meta {
-  font-size: 10.5px;
-  color: #334155;
-  margin-top: 2px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--rc-muted);
 }
 
 .rc-report-banner {
-  margin: 8px 0;
-  background: #1e3a8a;
+  background: var(--rc-navy);
   color: #ffffff;
   text-align: center;
-  padding: 5px 10px;
-  font-size: 12px;
+  padding: 7px 12px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 2px;
 }
+
+/* ---------- Student identity ---------- */
 
 .rc-student-block {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  border: 1px solid #94a3b8;
-  padding: 8px 10px;
-  margin-bottom: 10px;
-  background: #f8fafc;
+  align-items: stretch;
+  gap: 14px;
+  padding: 10px 12px;
+  background: var(--rc-zebra);
+  border: 1px solid var(--rc-line);
+  border-left: 4px solid var(--rc-navy);
 }
 
 .rc-student-grid {
   flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 16px;
+  gap: 6px 20px;
 }
 
 .rc-info-line {
   display: flex;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 13px;
+  min-width: 0;
 }
 
 .rc-info-label {
+  flex-shrink: 0;
+  min-width: 108px;
   font-weight: 700;
-  color: #1e3a8a;
-  min-width: 96px;
+  color: var(--rc-navy);
 }
 
 .rc-info-val {
-  color: #0f172a;
+  min-width: 0;
+  color: var(--rc-ink);
   font-weight: 500;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .rc-student-photo {
-  width: 66px;
-  height: 80px;
-  border: 1px solid #94a3b8;
-  object-fit: cover;
-  background: #ffffff;
+  box-sizing: border-box;
   flex-shrink: 0;
+  width: 76px;
+  height: 92px;
+  border: 1px solid var(--rc-line);
+  background: #ffffff;
+  object-fit: cover;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 11px;
   color: #64748b;
   text-align: center;
 }
 
+/* ---------- Section titles ---------- */
+
 .rc-section-title {
-  background: #eff6ff;
-  border: 1px solid #1e3a8a;
+  margin-bottom: -12px; /* sits flush on top of the table below */
+  padding: 6px 10px;
+  background: var(--rc-navy-soft);
+  border: 1px solid var(--rc-navy);
   border-bottom: none;
-  color: #1e3a8a;
+  color: var(--rc-navy);
+  font-size: 13px;
   font-weight: 700;
-  font-size: 10.5px;
-  padding: 4px 8px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
+}
+
+/* ---------- Tables (overflow-safe) ---------- */
+
+.rc-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .rc-table {
   width: 100%;
+  max-width: 100%;
+  table-layout: fixed; /* widths come from <colgroup>, never from content */
   border-collapse: collapse;
-  margin-bottom: 10px;
-  font-size: 10.5px;
+  margin-bottom: 0;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .rc-table th,
 .rc-table td {
-  border: 1px solid #64748b;
-  padding: 4px 6px;
+  border: 1px solid var(--rc-line);
+  padding: 6px 4px;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .rc-table thead th {
-  background: #dbeafe;
-  color: #1e3a8a;
+  background: var(--rc-head-bg);
+  color: var(--rc-navy);
   font-weight: 700;
-  text-align: center;
+}
+
+.rc-table tbody tr:nth-child(even) td {
+  background: var(--rc-zebra);
 }
 
 .rc-table td.subj-col {
   text-align: left;
   font-weight: 600;
+  padding-left: 8px;
 }
 
 .rc-table td.num-col {
   text-align: center;
 }
 
+/* Single-exam table has no colgroup: give the subject column room */
+.rc-table-wrap > .rc-table th:first-child {
+  width: auto;
+}
+
+/* Small side-by-side tables (co-scholastic / discipline) */
+.rc-two-col .rc-table th:first-child {
+  width: auto;
+}
+
+.rc-two-col .rc-table thead th:first-child {
+  text-align: left;
+  padding-left: 8px;
+}
+
+/* ---------- Overall result strip ---------- */
+
 .rc-overall-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  border: 1px solid #1e3a8a;
-  margin-bottom: 10px;
-  background: #eff6ff;
+  border: 1px solid var(--rc-navy);
+  background: var(--rc-navy-soft);
 }
 
 .rc-overall-cell {
-  padding: 6px 8px;
+  padding: 8px 6px;
   border-right: 1px solid #93c5fd;
   text-align: center;
+  min-width: 0;
 }
 
 .rc-overall-cell:last-child {
@@ -188,38 +265,46 @@
 }
 
 .rc-overall-label {
-  font-size: 9.5px;
-  color: #1e3a8a;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--rc-navy);
+  letter-spacing: 0.04em;
 }
 
 .rc-overall-val {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0f172a;
   margin-top: 2px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--rc-ink);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Co-scholastic / discipline ---------- */
 
 .rc-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: 12px;
+  align-items: start;
 }
 
+/* ---------- Attendance / remarks / issue date ---------- */
+
 .rc-other-box {
-  border: 1px solid #64748b;
-  padding: 7px 10px;
-  margin-bottom: 10px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--rc-line);
+  border-left: 4px solid var(--rc-navy);
+  background: #ffffff;
 }
+
+/* ---------- Signatures ---------- */
 
 .rc-signatures {
   margin-top: auto;
-  padding-top: 24px;
+  padding-top: 28px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -227,31 +312,89 @@
 }
 
 .rc-sig-block {
+  min-width: 160px;
   text-align: center;
-  min-width: 140px;
 }
 
 .rc-sig-img {
-  height: 36px;
-  max-width: 130px;
-  object-fit: contain;
   display: block;
+  height: 40px;
+  max-width: 150px;
   margin: 0 auto 4px;
+  object-fit: contain;
 }
 
 .rc-sig-line {
+  padding-top: 5px;
   border-top: 1px solid #334155;
-  padding-top: 4px;
-  font-weight: 600;
-  font-size: 10.5px;
-  color: #1e3a8a;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rc-navy);
 }
 
+/* ---------- Grading legend ---------- */
+
 .rc-legend {
-  margin-top: 10px;
-  border-top: 1px solid #cbd5e1;
-  padding-top: 5px;
-  font-size: 9px;
-  color: #475569;
+  padding-top: 6px;
+  border-top: 1px solid var(--rc-line-soft);
+  font-size: 10.5px;
+  color: var(--rc-muted);
   text-align: center;
+}
+
+.rc-consolidated thead th {
+  border-color: #64748b;
+}
+
+.rc-consolidated th.th-subject,
+.rc-consolidated th.th-term,
+.rc-consolidated th.th-tail {
+  background: var(--rc-navy);
+  color: #ffffff;
+  letter-spacing: 0.03em;
+}
+/* .rc-consolidated th.th-subject {
+  text-align: left;
+  padding-left: 8px;
+} */
+
+.rc-consolidated th.th-comp {
+  background: var(--rc-head-bg);
+  color: var(--rc-navy);
+  font-weight: 700;
+}
+.rc-consolidated th.th-total {
+  background: #bfdbfe;
+  color: var(--rc-navy);
+  font-weight: 800;
+}
+
+.rc-consolidated td.total-col {
+  background: var(--rc-total-bg) !important;
+  font-weight: 700;
+}
+.rc-consolidated td.tail-col {
+  font-weight: 700;
+}
+
+/* ---------- Print ---------- */
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  .rc-preview-viewport {
+    background: none;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .rc-sheet {
+    border: none;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

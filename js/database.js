@@ -1,25 +1,30 @@
 // Dedicated IndexedDB Database Layer (no UI logic)
-import initialConfig from '../data/initial_configuration.json';
+import initialConfig from "../data/initial_configuration.json";
 import {
   ALL_STORE_NAMES,
   DB_NAME,
   DB_VERSION,
   runSchemaUpgrades,
-} from './db_migrations.js';
+} from "./db_migrations.js";
 
 let dbPromise = null;
 
 export function openDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
-    if (!('indexedDB' in window)) {
-      reject(new Error('IndexedDB is not supported in this browser.'));
+    if (!("indexedDB" in window)) {
+      reject(new Error("IndexedDB is not supported in this browser."));
       return;
     }
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
-      runSchemaUpgrades(db, event.oldVersion, event.newVersion, event.target.transaction);
+      runSchemaUpgrades(
+        db,
+        event.oldVersion,
+        event.newVersion,
+        event.target.transaction,
+      );
     };
     request.onsuccess = (event) => {
       const db = event.target.result;
@@ -31,7 +36,10 @@ export function openDB() {
     };
     request.onerror = (event) => {
       dbPromise = null;
-      reject(event.target.error || new Error('Failed to open local IndexedDB database.'));
+      reject(
+        event.target.error ||
+          new Error("Failed to open local IndexedDB database."),
+      );
     };
   });
   return dbPromise;
@@ -40,7 +48,7 @@ export function openDB() {
 export async function getAll(storeName) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
+    const tx = db.transaction(storeName, "readonly");
     const req = tx.objectStore(storeName).getAll();
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error);
@@ -50,7 +58,7 @@ export async function getAll(storeName) {
 export async function getByKey(storeName, key) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
+    const tx = db.transaction(storeName, "readonly");
     const req = tx.objectStore(storeName).get(key);
     req.onsuccess = () => resolve(req.result ?? null);
     req.onerror = () => reject(req.error);
@@ -60,7 +68,7 @@ export async function getByKey(storeName, key) {
 export async function getAllByIndex(storeName, indexName, queryValue) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
+    const tx = db.transaction(storeName, "readonly");
     const idx = tx.objectStore(storeName).index(indexName);
     const req = idx.getAll(queryValue);
     req.onsuccess = () => resolve(req.result || []);
@@ -71,7 +79,7 @@ export async function getAllByIndex(storeName, indexName, queryValue) {
 export async function put(storeName, value) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
+    const tx = db.transaction(storeName, "readwrite");
     tx.objectStore(storeName).put(value);
     tx.oncomplete = () => resolve(value);
     tx.onerror = () => reject(tx.error);
@@ -82,7 +90,7 @@ export async function putMany(storeName, values) {
   if (!values || values.length === 0) return [];
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
+    const tx = db.transaction(storeName, "readwrite");
     const store = tx.objectStore(storeName);
     for (const item of values) {
       store.put(item);
@@ -95,7 +103,7 @@ export async function putMany(storeName, values) {
 export async function deleteByKey(storeName, key) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
+    const tx = db.transaction(storeName, "readwrite");
     tx.objectStore(storeName).delete(key);
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
@@ -106,7 +114,7 @@ export async function deleteMany(storeName, keys) {
   if (!keys || keys.length === 0) return;
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
+    const tx = db.transaction(storeName, "readwrite");
     const store = tx.objectStore(storeName);
     for (const key of keys) {
       store.delete(key);
@@ -136,8 +144,10 @@ export async function runTransaction(storeNames, mode, callback) {
       return;
     }
     tx.oncomplete = () => resolve(result);
-    tx.onerror = () => reject(tx.error || new Error('Database transaction failed'));
-    tx.onabort = () => reject(tx.error || new Error('Database transaction aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error("Database transaction failed"));
+    tx.onabort = () =>
+      reject(tx.error || new Error("Database transaction aborted"));
   });
 }
 
@@ -156,12 +166,14 @@ export async function exportAllStores() {
 export async function replaceAllStoresAtomic(allData) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(ALL_STORE_NAMES, 'readwrite');
+    const tx = db.transaction(ALL_STORE_NAMES, "readwrite");
     try {
       for (const storeName of ALL_STORE_NAMES) {
         const store = tx.objectStore(storeName);
         store.clear();
-        const records = Array.isArray(allData[storeName]) ? allData[storeName] : [];
+        const records = Array.isArray(allData[storeName])
+          ? allData[storeName]
+          : [];
         for (const rec of records) {
           store.put(rec);
         }
@@ -176,18 +188,20 @@ export async function replaceAllStoresAtomic(allData) {
       return;
     }
     tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error || new Error('Atomic restore transaction failed'));
-    tx.onabort = () => reject(tx.error || new Error('Atomic restore transaction aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error("Atomic restore transaction failed"));
+    tx.onabort = () =>
+      reject(tx.error || new Error("Atomic restore transaction aborted"));
   });
 }
 
 export async function getMetadata(key, fallback = null) {
-  const row = await getByKey('applicationMetadata', key);
+  const row = await getByKey("applicationMetadata", key);
   return row ? row.value : fallback;
 }
 
 export async function setMetadata(key, value) {
-  return put('applicationMetadata', {
+  return put("applicationMetadata", {
     key,
     value,
     updatedAt: new Date().toISOString(),
@@ -196,13 +210,13 @@ export async function setMetadata(key, value) {
 
 export async function logError(context, error) {
   try {
-    const existing = (await getMetadata('errorLog', [])) || [];
+    const existing = (await getMetadata("errorLog", [])) || [];
     existing.unshift({
       at: new Date().toISOString(),
       context,
       message: error instanceof Error ? error.message : String(error),
     });
-    await setMetadata('errorLog', existing.slice(0, 50));
+    await setMetadata("errorLog", existing.slice(0, 50));
   } catch (_) {
     // never cascade errors from logger
   }
@@ -227,7 +241,7 @@ export function buildInitialAcademicRecords() {
       });
 
       const compTemplate =
-        cls.id === 'cls_nursery'
+        cls.id === "cls_nursery"
           ? initialConfig.nurseryComponentTemplate
           : initialConfig.standardComponentTemplate;
 
@@ -255,139 +269,237 @@ export function buildInitialAcademicRecords() {
  * Builds representative sample students, enrollments, marks, co-scholastic grades, and attendance
  * so Sister Nivedita Model School office staff can immediately explore all formats (Format 1 Nursery + Format 4 STD-IV).
  */
+
+export function get_Current_Session_Id() {
+  if (
+    !initialConfig.academicSessions ||
+    initialConfig.academicSessions.length === 0
+  ) {
+    return null;
+  }
+  var activeSession = initialConfig.academicSessions.find((s) => s.isActive);
+  if (activeSession === undefined || activeSession === null) {
+    return initialConfig.academicSessions[0].id;
+  }
+  return activeSession.id;
+}
+
+export function get_Current_Exam_Ids() {
+  if (!initialConfig.examinations || initialConfig.examinations.length === 0) {
+    return null;
+  }
+  var activeExams = initialConfig.examinations.filter((e) => e.isActive);
+  if (activeExams === undefined || activeExams.length === 0) {
+    return initialConfig.examinations.map((e) => e.id);
+  }
+  return activeExams.map((e) => e.id);
+}
+
 export function buildDemoStudentRecords() {
-  const sessionId = 'sess_2026_2027';
-  const examId = 'exam_annual';
+  const sessionId = get_Current_Session_Id() || "sess_2026_2027";
+  const examIds = get_Current_Exam_Ids() || "exam_annual";
+
   const now = new Date().toISOString();
 
   const students = [
     {
-      studentId: 'SNMS-2026-001',
-      admissionNo: 'ADM-2026-001',
-      name: 'Aarav Chatterjee',
-      fatherName: 'Subhajit Chatterjee',
-      motherName: 'Moumita Chatterjee',
-      dob: '2022-05-14',
-      gender: 'Male',
-      photoDataUrl: '',
-      status: 'Active',
+      studentId: "SNMS-2026-001",
+      admissionNo: "ADM-2026-001",
+      name: "Aarav Chatterjee",
+      fatherName: "Subhajit Chatterjee",
+      motherName: "Moumita Chatterjee",
+      dob: "2022-05-14",
+      gender: "Male",
+      photoDataUrl: "",
+      status: "Active",
       createdAt: now,
     },
     {
-      studentId: 'SNMS-2026-002',
-      admissionNo: 'ADM-2026-002',
-      name: 'Diya Mukherjee',
-      fatherName: 'Debashis Mukherjee',
-      motherName: 'Sanchita Mukherjee',
-      dob: '2022-08-22',
-      gender: 'Female',
-      photoDataUrl: '',
-      status: 'Active',
+      studentId: "SNMS-2026-002",
+      admissionNo: "ADM-2026-002",
+      name: "Diya Mukherjee",
+      fatherName: "Debashis Mukherjee",
+      motherName: "Sanchita Mukherjee",
+      dob: "2022-08-22",
+      gender: "Female",
+      photoDataUrl: "",
+      status: "Active",
       createdAt: now,
     },
     {
-      studentId: 'SNMS-2026-003',
-      admissionNo: 'ADM-2026-003',
-      name: 'Rohan Sen',
-      fatherName: 'Anirban Sen',
-      motherName: 'Piyali Sen',
-      dob: '2022-02-11',
-      gender: 'Male',
-      photoDataUrl: '',
-      status: 'Active',
+      studentId: "SNMS-2026-003",
+      admissionNo: "ADM-2026-003",
+      name: "Rohan Sen",
+      fatherName: "Anirban Sen",
+      motherName: "Piyali Sen",
+      dob: "2022-02-11",
+      gender: "Male",
+      photoDataUrl: "",
+      status: "Active",
       createdAt: now,
     },
     {
-      studentId: 'SNMS-2026-101',
-      admissionNo: 'ADM-2023-101',
-      name: 'Ananya Ghosh',
-      fatherName: 'Tapas Ghosh',
-      motherName: 'Rina Ghosh',
-      dob: '2016-07-09',
-      gender: 'Female',
-      photoDataUrl: '',
-      status: 'Active',
+      studentId: "SNMS-2026-101",
+      admissionNo: "ADM-2023-101",
+      name: "Ananya Ghosh",
+      fatherName: "Tapas Ghosh",
+      motherName: "Rina Ghosh",
+      dob: "2016-07-09",
+      gender: "Female",
+      photoDataUrl: "",
+      status: "Active",
       createdAt: now,
     },
     {
-      studentId: 'SNMS-2026-102',
-      admissionNo: 'ADM-2023-102',
-      name: 'Soumya Banerjee',
-      fatherName: 'Arindam Banerjee',
-      motherName: 'Sukla Banerjee',
-      dob: '2016-11-18',
-      gender: 'Male',
-      photoDataUrl: '',
-      status: 'Active',
+      studentId: "SNMS-2026-102",
+      admissionNo: "ADM-2023-102",
+      name: "Soumya Banerjee",
+      fatherName: "Arindam Banerjee",
+      motherName: "Sukla Banerjee",
+      dob: "2016-11-18",
+      gender: "Male",
+      photoDataUrl: "",
+      status: "Active",
       createdAt: now,
     },
     {
-      studentId: 'SNMS-2026-103',
-      admissionNo: 'ADM-2023-103',
-      name: 'Rituja Das',
-      fatherName: 'Pradip Das',
-      motherName: 'Soma Das',
-      dob: '2016-04-27',
-      gender: 'Female',
-      photoDataUrl: '',
-      status: 'Active',
+      studentId: "SNMS-2026-103",
+      admissionNo: "ADM-2023-103",
+      name: "Rituja Das",
+      fatherName: "Pradip Das",
+      motherName: "Soma Das",
+      dob: "2016-04-27",
+      gender: "Female",
+      photoDataUrl: "",
+      status: "Active",
       createdAt: now,
     },
   ];
 
   const enrollments = [
-    { id: `${sessionId}__SNMS-2026-001`, studentId: 'SNMS-2026-001', sessionId, classId: 'cls_nursery', sectionId: 'sec_nursery_a', rollNumber: '1', status: 'Active', createdAt: now },
-    { id: `${sessionId}__SNMS-2026-002`, studentId: 'SNMS-2026-002', sessionId, classId: 'cls_nursery', sectionId: 'sec_nursery_a', rollNumber: '2', status: 'Active', createdAt: now },
-    { id: `${sessionId}__SNMS-2026-003`, studentId: 'SNMS-2026-003', sessionId, classId: 'cls_nursery', sectionId: 'sec_nursery_a', rollNumber: '3', status: 'Active', createdAt: now },
-    { id: `${sessionId}__SNMS-2026-101`, studentId: 'SNMS-2026-101', sessionId, classId: 'cls_std4', sectionId: 'sec_std4_a', rollNumber: '1', status: 'Active', createdAt: now },
-    { id: `${sessionId}__SNMS-2026-102`, studentId: 'SNMS-2026-102', sessionId, classId: 'cls_std4', sectionId: 'sec_std4_a', rollNumber: '2', status: 'Active', createdAt: now },
-    { id: `${sessionId}__SNMS-2026-103`, studentId: 'SNMS-2026-103', sessionId, classId: 'cls_std4', sectionId: 'sec_std4_a', rollNumber: '3', status: 'Active', createdAt: now },
+    {
+      id: `${sessionId}__SNMS-2026-001`,
+      studentId: "SNMS-2026-001",
+      sessionId,
+      classId: "cls_nursery",
+      sectionId: "sec_nursery_a",
+      rollNumber: "1",
+      status: "Active",
+      createdAt: now,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-002`,
+      studentId: "SNMS-2026-002",
+      sessionId,
+      classId: "cls_nursery",
+      sectionId: "sec_nursery_a",
+      rollNumber: "2",
+      status: "Active",
+      createdAt: now,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-003`,
+      studentId: "SNMS-2026-003",
+      sessionId,
+      classId: "cls_nursery",
+      sectionId: "sec_nursery_a",
+      rollNumber: "3",
+      status: "Active",
+      createdAt: now,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-101`,
+      studentId: "SNMS-2026-101",
+      sessionId,
+      classId: "cls_std4",
+      sectionId: "sec_std4_a",
+      rollNumber: "1",
+      status: "Active",
+      createdAt: now,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-102`,
+      studentId: "SNMS-2026-102",
+      sessionId,
+      classId: "cls_std4",
+      sectionId: "sec_std4_a",
+      rollNumber: "2",
+      status: "Active",
+      createdAt: now,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-103`,
+      studentId: "SNMS-2026-103",
+      sessionId,
+      classId: "cls_std4",
+      sectionId: "sec_std4_a",
+      rollNumber: "3",
+      status: "Active",
+      createdAt: now,
+    },
   ];
 
   const studentMarks = [];
-  const addMark = (studentId, classId, subjectId, componentId, marks, status = 'entered') => {
-    studentMarks.push({
-      id: `${sessionId}__${examId}__${studentId}__${subjectId}__${componentId}`,
-      sessionId,
-      classId,
-      examId,
-      studentId,
-      subjectId,
-      componentId,
-      status,
-      marks: status === 'entered' ? marks : null,
-      updatedAt: now,
+  const addMark = (
+    studentId,
+    classId,
+    subjectId,
+    componentId,
+    marks,
+    status = "entered",
+  ) => {
+    examIds.forEach((examId) => {
+      studentMarks.push({
+        id: `${sessionId}__${examId}__${studentId}__${subjectId}__${componentId}`,
+        sessionId,
+        classId,
+        examId,
+        studentId,
+        subjectId,
+        componentId,
+        status,
+        marks: status === "entered" ? marks : null,
+        updatedAt: now,
+      });
     });
   };
 
   // Nursery marks (Pre. Test 10, Note Book 10, Project 10, SEA 10, Half Yearly 60 = 100)
   const nurseryScores = {
-    'SNMS-2026-001': {
+    "SNMS-2026-001": {
       sub_bengali: [9, 9, 8, 9, 53],
       sub_english: [10, 9, 9, 9, 55],
       sub_math: [9, 10, 9, 10, 56],
     },
-    'SNMS-2026-002': {
+    "SNMS-2026-002": {
       sub_bengali: [10, 10, 9, 10, 57],
       sub_english: [9, 10, 10, 9, 54],
       sub_math: [8, 9, 9, 9, 51],
     },
-    'SNMS-2026-003': {
+    "SNMS-2026-003": {
       sub_bengali: [8, 8, 7, 8, 45],
       sub_english: [8, 9, 8, 8, 48],
       sub_math: [9, 8, 8, 9, 50],
     },
   };
-  const nurComps = ['comp_pretest', 'comp_notebook', 'comp_project', 'comp_sea', 'comp_halfyearly'];
+  const nurComps = [
+    "comp_pretest",
+    "comp_notebook",
+    "comp_project",
+    "comp_sea",
+    "comp_written",
+  ];
   for (const [sid, subjs] of Object.entries(nurseryScores)) {
     for (const [subId, arr] of Object.entries(subjs)) {
-      nurComps.forEach((cid, i) => addMark(sid, 'cls_nursery', subId, cid, arr[i]));
+      nurComps.forEach((cid, i) =>
+        addMark(sid, "cls_nursery", subId, cid, arr[i]),
+      );
     }
   }
 
-  // STD-IV marks (Pre. Test 10, Note Book 5, Project 5, Half Yearly 80 = 100; 8 subjects = 800 total)
+  // STD-IV marks (Pre. Test 10, Note Book 5, Project 5, Written 80 = 100; 8 subjects = 800 total)
   const std4Scores = {
-    'SNMS-2026-101': {
+    "SNMS-2026-101": {
       sub_bengali: [9, 5, 5, 70],
       sub_english: [9, 5, 4, 68],
       sub_eng_lang: [8, 5, 5, 65],
@@ -397,7 +509,7 @@ export function buildDemoStudentRecords() {
       sub_gk: [9, 5, 5, 69],
       sub_hindi: [8, 4, 4, 61],
     },
-    'SNMS-2026-102': {
+    "SNMS-2026-102": {
       sub_bengali: [8, 4, 4, 62],
       sub_english: [9, 5, 4, 66],
       sub_eng_lang: [8, 4, 5, 60],
@@ -407,7 +519,7 @@ export function buildDemoStudentRecords() {
       sub_gk: [9, 5, 4, 65],
       sub_hindi: [7, 4, 4, 56],
     },
-    'SNMS-2026-103': {
+    "SNMS-2026-103": {
       sub_bengali: [10, 5, 5, 75],
       sub_english: [10, 5, 5, 73],
       sub_eng_lang: [9, 5, 5, 71],
@@ -418,10 +530,17 @@ export function buildDemoStudentRecords() {
       sub_hindi: [9, 5, 4, 68],
     },
   };
-  const stdComps = ['comp_pretest', 'comp_notebook', 'comp_project', 'comp_halfyearly'];
+  const stdComps = [
+    "comp_pretest",
+    "comp_notebook",
+    "comp_project",
+    "comp_halfyearly",
+  ];
   for (const [sid, subjs] of Object.entries(std4Scores)) {
     for (const [subId, arr] of Object.entries(subjs)) {
-      stdComps.forEach((cid, i) => addMark(sid, 'cls_std4', subId, cid, arr[i]));
+      stdComps.forEach((cid, i) =>
+        addMark(sid, "cls_std4", subId, cid, arr[i]),
+      );
     }
   }
 
@@ -429,63 +548,165 @@ export function buildDemoStudentRecords() {
     {
       id: `${sessionId}__SNMS-2026-001`,
       sessionId,
-      studentId: 'SNMS-2026-001',
-      grades: { rf_coschol_work: 'A', rf_coschol_art: 'A', rf_coschol_health: 'A', rf_coschol_life: 'B', rf_disc_reg: 'A', rf_disc_sinc: 'A', rf_disc_behav: 'A', rf_disc_rules: 'A' },
-      remarks: 'Cheerful, attentive learner who participates enthusiastically in class activities.',
-      issueDate: '2027-03-25',
+      studentId: "SNMS-2026-001",
+      grades: {
+        rf_coschol_work: "A",
+        rf_coschol_art: "A",
+        rf_coschol_health: "A",
+        rf_coschol_life: "B",
+        rf_disc_reg: "A",
+        rf_disc_sinc: "A",
+        rf_disc_behav: "A",
+        rf_disc_rules: "A",
+      },
+      remarks:
+        "Cheerful, attentive learner who participates enthusiastically in class activities.",
+      issueDate: "2027-03-25",
     },
     {
       id: `${sessionId}__SNMS-2026-002`,
       sessionId,
-      studentId: 'SNMS-2026-002',
-      grades: { rf_coschol_work: 'A', rf_coschol_art: 'A', rf_coschol_health: 'A', rf_coschol_life: 'A', rf_disc_reg: 'A', rf_disc_sinc: 'A', rf_disc_behav: 'A', rf_disc_rules: 'A' },
-      remarks: 'Outstanding progress across all foundational subjects and creative activities.',
-      issueDate: '2027-03-25',
+      studentId: "SNMS-2026-002",
+      grades: {
+        rf_coschol_work: "A",
+        rf_coschol_art: "A",
+        rf_coschol_health: "A",
+        rf_coschol_life: "A",
+        rf_disc_reg: "A",
+        rf_disc_sinc: "A",
+        rf_disc_behav: "A",
+        rf_disc_rules: "A",
+      },
+      remarks:
+        "Outstanding progress across all foundational subjects and creative activities.",
+      issueDate: "2027-03-25",
     },
     {
       id: `${sessionId}__SNMS-2026-003`,
       sessionId,
-      studentId: 'SNMS-2026-003',
-      grades: { rf_coschol_work: 'B', rf_coschol_art: 'A', rf_coschol_health: 'A', rf_coschol_life: 'B', rf_disc_reg: 'B', rf_disc_sinc: 'A', rf_disc_behav: 'A', rf_disc_rules: 'A' },
-      remarks: 'Steady improvement shown throughout the year. Keep practicing reading daily.',
-      issueDate: '2027-03-25',
+      studentId: "SNMS-2026-003",
+      grades: {
+        rf_coschol_work: "B",
+        rf_coschol_art: "A",
+        rf_coschol_health: "A",
+        rf_coschol_life: "B",
+        rf_disc_reg: "B",
+        rf_disc_sinc: "A",
+        rf_disc_behav: "A",
+        rf_disc_rules: "A",
+      },
+      remarks:
+        "Steady improvement shown throughout the year. Keep practicing reading daily.",
+      issueDate: "2027-03-25",
     },
     {
       id: `${sessionId}__SNMS-2026-101`,
       sessionId,
-      studentId: 'SNMS-2026-101',
-      grades: { rf_coschol_work: 'A', rf_coschol_art: 'A', rf_coschol_health: 'B', rf_coschol_life: 'A', rf_disc_reg: 'A', rf_disc_sinc: 'A', rf_disc_behav: 'A', rf_disc_rules: 'A' },
-      remarks: 'Very good academic performance with strong analytical skills in Mathematics.',
-      issueDate: '2027-03-25',
+      studentId: "SNMS-2026-101",
+      grades: {
+        rf_coschol_work: "A",
+        rf_coschol_art: "A",
+        rf_coschol_health: "B",
+        rf_coschol_life: "A",
+        rf_disc_reg: "A",
+        rf_disc_sinc: "A",
+        rf_disc_behav: "A",
+        rf_disc_rules: "A",
+      },
+      remarks:
+        "Very good academic performance with strong analytical skills in Mathematics.",
+      issueDate: "2027-03-25",
     },
     {
       id: `${sessionId}__SNMS-2026-102`,
       sessionId,
-      studentId: 'SNMS-2026-102',
-      grades: { rf_coschol_work: 'B', rf_coschol_art: 'B', rf_coschol_health: 'A', rf_coschol_life: 'A', rf_disc_reg: 'A', rf_disc_sinc: 'B', rf_disc_behav: 'A', rf_disc_rules: 'A' },
-      remarks: 'Good effort and disciplined conduct. Regular revision will further boost scores.',
-      issueDate: '2027-03-25',
+      studentId: "SNMS-2026-102",
+      grades: {
+        rf_coschol_work: "B",
+        rf_coschol_art: "B",
+        rf_coschol_health: "A",
+        rf_coschol_life: "A",
+        rf_disc_reg: "A",
+        rf_disc_sinc: "B",
+        rf_disc_behav: "A",
+        rf_disc_rules: "A",
+      },
+      remarks:
+        "Good effort and disciplined conduct. Regular revision will further boost scores.",
+      issueDate: "2027-03-25",
     },
     {
       id: `${sessionId}__SNMS-2026-103`,
       sessionId,
-      studentId: 'SNMS-2026-103',
-      grades: { rf_coschol_work: 'A', rf_coschol_art: 'A', rf_coschol_health: 'A', rf_coschol_life: 'A', rf_disc_reg: 'A', rf_disc_sinc: 'A', rf_disc_behav: 'A', rf_disc_rules: 'A' },
-      remarks: 'Excellent all-round performance. Consistent, sincere, and well-mannered student.',
-      issueDate: '2027-03-25',
+      studentId: "SNMS-2026-103",
+      grades: {
+        rf_coschol_work: "A",
+        rf_coschol_art: "A",
+        rf_coschol_health: "A",
+        rf_coschol_life: "A",
+        rf_disc_reg: "A",
+        rf_disc_sinc: "A",
+        rf_disc_behav: "A",
+        rf_disc_rules: "A",
+      },
+      remarks:
+        "Excellent all-round performance. Consistent, sincere, and well-mannered student.",
+      issueDate: "2027-03-25",
     },
   ];
 
   const studentAttendance = [
-    { id: `${sessionId}__SNMS-2026-001`, sessionId, studentId: 'SNMS-2026-001', totalWorkingDays: 198, attendDays: 178 },
-    { id: `${sessionId}__SNMS-2026-002`, sessionId, studentId: 'SNMS-2026-002', totalWorkingDays: 198, attendDays: 186 },
-    { id: `${sessionId}__SNMS-2026-003`, sessionId, studentId: 'SNMS-2026-003', totalWorkingDays: 198, attendDays: 165 },
-    { id: `${sessionId}__SNMS-2026-101`, sessionId, studentId: 'SNMS-2026-101', totalWorkingDays: 198, attendDays: 168 },
-    { id: `${sessionId}__SNMS-2026-102`, sessionId, studentId: 'SNMS-2026-102', totalWorkingDays: 198, attendDays: 172 },
-    { id: `${sessionId}__SNMS-2026-103`, sessionId, studentId: 'SNMS-2026-103', totalWorkingDays: 198, attendDays: 191 },
+    {
+      id: `${sessionId}__SNMS-2026-001`,
+      sessionId,
+      studentId: "SNMS-2026-001",
+      totalWorkingDays: 198,
+      attendDays: 178,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-002`,
+      sessionId,
+      studentId: "SNMS-2026-002",
+      totalWorkingDays: 198,
+      attendDays: 186,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-003`,
+      sessionId,
+      studentId: "SNMS-2026-003",
+      totalWorkingDays: 198,
+      attendDays: 165,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-101`,
+      sessionId,
+      studentId: "SNMS-2026-101",
+      totalWorkingDays: 198,
+      attendDays: 168,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-102`,
+      sessionId,
+      studentId: "SNMS-2026-102",
+      totalWorkingDays: 198,
+      attendDays: 172,
+    },
+    {
+      id: `${sessionId}__SNMS-2026-103`,
+      sessionId,
+      studentId: "SNMS-2026-103",
+      totalWorkingDays: 198,
+      attendDays: 191,
+    },
   ];
 
-  return { students, enrollments, studentMarks, studentGrades, studentAttendance };
+  return {
+    students,
+    enrollments,
+    studentMarks,
+    studentGrades,
+    studentAttendance,
+  };
 }
 
 /**
@@ -494,7 +715,7 @@ export function buildDemoStudentRecords() {
  */
 export async function seedInitialDataIfNeeded() {
   await openDB();
-  const initialized = await getMetadata('initialized', false);
+  const initialized = await getMetadata("initialized", false);
   if (initialized) return false;
 
   const { classSubjects, subjectComponents } = buildInitialAcademicRecords();
@@ -520,14 +741,38 @@ export async function seedInitialDataIfNeeded() {
     studentAttendance: demo.studentAttendance,
     importHistory: [],
     applicationMetadata: [
-      { key: 'initialized', value: true, updatedAt: new Date().toISOString() },
-      { key: 'appVersion', value: initialConfig.appVersion, updatedAt: new Date().toISOString() },
-      { key: 'schemaVersion', value: DB_VERSION, updatedAt: new Date().toISOString() },
-      { key: 'activeSessionId', value: 'sess_2026_2027', updatedAt: new Date().toISOString() },
-      { key: 'reportCardsGenerated', value: 0, updatedAt: new Date().toISOString() },
-      { key: 'lastBackupDate', value: null, updatedAt: new Date().toISOString() },
-      { key: 'backupHistory', value: [], updatedAt: new Date().toISOString() },
-      { key: 'demoDataLoaded', value: true, updatedAt: new Date().toISOString() },
+      { key: "initialized", value: true, updatedAt: new Date().toISOString() },
+      {
+        key: "appVersion",
+        value: initialConfig.appVersion,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        key: "schemaVersion",
+        value: DB_VERSION,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        key: "activeSessionId",
+        value: "sess_2026_2027",
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        key: "reportCardsGenerated",
+        value: 0,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        key: "lastBackupDate",
+        value: null,
+        updatedAt: new Date().toISOString(),
+      },
+      { key: "backupHistory", value: [], updatedAt: new Date().toISOString() },
+      {
+        key: "demoDataLoaded",
+        value: true,
+        updatedAt: new Date().toISOString(),
+      },
     ],
   };
 
@@ -537,41 +782,58 @@ export async function seedInitialDataIfNeeded() {
 
 export async function clearStudentDataOnly() {
   await runTransaction(
-    ['students', 'enrollments', 'studentMarks', 'studentGrades', 'studentAttendance', 'importHistory', 'applicationMetadata'],
-    'readwrite',
+    [
+      "students",
+      "enrollments",
+      "studentMarks",
+      "studentGrades",
+      "studentAttendance",
+      "importHistory",
+      "applicationMetadata",
+    ],
+    "readwrite",
     (tx) => {
-      tx.objectStore('students').clear();
-      tx.objectStore('enrollments').clear();
-      tx.objectStore('studentMarks').clear();
-      tx.objectStore('studentGrades').clear();
-      tx.objectStore('studentAttendance').clear();
-      tx.objectStore('importHistory').clear();
-      tx.objectStore('applicationMetadata').put({
-        key: 'demoDataLoaded',
+      tx.objectStore("students").clear();
+      tx.objectStore("enrollments").clear();
+      tx.objectStore("studentMarks").clear();
+      tx.objectStore("studentGrades").clear();
+      tx.objectStore("studentAttendance").clear();
+      tx.objectStore("importHistory").clear();
+      tx.objectStore("applicationMetadata").put({
+        key: "demoDataLoaded",
         value: false,
         updatedAt: new Date().toISOString(),
       });
-    }
+    },
   );
 }
 
 export async function loadDemoDataIntoCurrentDB() {
   const demo = buildDemoStudentRecords();
   await runTransaction(
-    ['students', 'enrollments', 'studentMarks', 'studentGrades', 'studentAttendance', 'applicationMetadata'],
-    'readwrite',
+    [
+      "students",
+      "enrollments",
+      "studentMarks",
+      "studentGrades",
+      "studentAttendance",
+      "applicationMetadata",
+    ],
+    "readwrite",
     (tx) => {
-      demo.students.forEach((r) => tx.objectStore('students').put(r));
-      demo.enrollments.forEach((r) => tx.objectStore('enrollments').put(r));
-      demo.studentMarks.forEach((r) => tx.objectStore('studentMarks').put(r));
-      demo.studentGrades.forEach((r) => tx.objectStore('studentGrades').put(r));
-      demo.studentAttendance.forEach((r) => tx.objectStore('studentAttendance').put(r));
-      tx.objectStore('applicationMetadata').put({
-        key: 'demoDataLoaded',
+      demo.students.forEach((r) => tx.objectStore("students").put(r));
+      demo.enrollments.forEach((r) => tx.objectStore("enrollments").put(r));
+      demo.studentMarks.forEach((r) => tx.objectStore("studentMarks").put(r));
+      demo.studentGrades.forEach((r) => tx.objectStore("studentGrades").put(r));
+      demo.studentAttendance.forEach((r) =>
+        tx.objectStore("studentAttendance").put(r),
+      );
+      tx.objectStore("applicationMetadata").put({
+        key: "demoDataLoaded",
         value: true,
         updatedAt: new Date().toISOString(),
       });
-    }
+    },
   );
 }
 
