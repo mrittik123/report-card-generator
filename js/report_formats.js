@@ -44,12 +44,23 @@ export function resolveEffectiveFormat(formats, classId) {
   }
 
   let mergedSections = {};
+  let mergedRankConfig = {};
   let merged = {};
   for (const node of chain) {
     merged = { ...merged, ...node };
     mergedSections = { ...mergedSections, ...(node.sections || {}) };
+    if (node.rankConfig) {
+      mergedRankConfig = {
+        ...mergedRankConfig,
+        ...node.rankConfig,
+        termWeightages: {
+          ...(mergedRankConfig.termWeightages || {}),
+          ...(node.rankConfig.termWeightages || {}),
+        },
+      };
+    }
   }
-  return { ...merged, sections: mergedSections };
+  return { ...merged, sections: mergedSections, rankConfig: mergedRankConfig };
 }
 
 export async function renderFormatsAndGradingModule(container) {
@@ -235,6 +246,44 @@ async function renderFormatsTab(container) {
               <span>Display term-wise &amp; component-wise breakdown in Scholastic Table</span>
             </label>
 
+            <hr class="divider" />
+
+            <h4 class="section-heading">Rank Calculation &amp; Multi-page PDF Ordering</h4>
+            <div class="form-grid-2" style="margin-bottom:14px;">
+              <div class="field">
+                <label for="fmt-rank-scope">Rank Calculation Scope</label>
+                <select id="fmt-rank-scope">
+                  <option value="class" ${(activeFmt.rankConfig?.scope || 'class') === 'class' ? 'selected' : ''}>Class-wise (Combine All Sections) — Default</option>
+                  <option value="section" ${activeFmt.rankConfig?.scope === 'section' ? 'selected' : ''}>Section-wise (Per Section Only)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fmt-pdf-order">Multi-page PDF Ordering</label>
+                <select id="fmt-pdf-order">
+                  <option value="roll" ${(activeFmt.pdfOrdering || 'roll') === 'roll' ? 'selected' : ''}>Roll Number Wise — Default</option>
+                  <option value="rank" ${activeFmt.pdfOrdering === 'rank' ? 'selected' : ''}>Generated Rank Wise (1, 2, 3...)</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="checkbox-row" style="margin-bottom:10px;">
+              <input type="checkbox" id="fmt-use-weightage" ${activeFmt.rankConfig?.useTermWeightage ? 'checked' : ''} />
+              <span>Use custom Term Weightage for Consolidated Rank (Term 1 Weighted + Term 2 Weighted)</span>
+            </label>
+
+            <div class="form-grid-2" style="margin-bottom:16px;">
+              ${sortByOrder(exams.filter((e) => e.isActive !== false))
+                .map((ex) => {
+                  const w = activeFmt.rankConfig?.termWeightages?.[ex.id] ?? ex.weightage ?? 50;
+                  return `
+                <div class="field">
+                  <label for="fmt-w-${ex.id}">${escapeHtml(ex.name)} Weightage (%)</label>
+                  <input type="number" class="fmt-term-weight" id="fmt-w-${ex.id}" data-exam-id="${ex.id}" min="0" max="100" step="1" value="${w}" />
+                </div>`;
+                })
+                .join('')}
+            </div>
+
             ${
               (activeFmt.classIds || []).length > 0
                 ? `
@@ -280,6 +329,13 @@ async function renderFormatsTab(container) {
     const examTitle = container.querySelector('#fmt-exam-title').value.trim();
     const description = container.querySelector('#fmt-desc').value.trim();
     const showTermBreakdown = container.querySelector('#fmt-show-terms').checked;
+    const rankScope = container.querySelector('#fmt-rank-scope')?.value || 'class';
+    const pdfOrdering = container.querySelector('#fmt-pdf-order')?.value || 'roll';
+    const useTermWeightage = container.querySelector('#fmt-use-weightage')?.checked || false;
+    const termWeightages = {};
+    container.querySelectorAll('.fmt-term-weight').forEach((inp) => {
+      termWeightages[inp.dataset.examId] = Math.max(0, Number(inp.value) || 0);
+    });
     const selectedClassIds = Array.from(container.querySelectorAll('.fmt-class-chk:checked')).map((c) => c.value);
 
     const sections = {};
@@ -298,6 +354,12 @@ async function renderFormatsTab(container) {
           examTitle,
           description,
           showTermBreakdown,
+          pdfOrdering,
+          rankConfig: {
+            scope: rankScope,
+            useTermWeightage,
+            termWeightages,
+          },
           classIds: selectedClassIds,
           sections,
         });

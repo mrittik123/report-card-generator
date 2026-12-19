@@ -19,8 +19,15 @@ let selClassId = '';
 let selSectionId = '';
 let selExamFilter = 'ALL';
 let previewStudentId = '';
+let previewMode = 'all_selected'; // 'all_selected' | 'single'
+let selectedStudentIds = null; // Set<string> | null (null = all ready selected)
 let overrideIssueDate = '';
 let includePhotoOverride = null;
+let pdfOrderingOverride = null;
+let rankScopeOverride = null;
+let useWeightageOverride = null;
+let termWeightagesOverride = null;
+let schoolNameFontSizeOverride = null;
 
 export async function renderReportCardModule(container, appContext) {
   const [classes, sections] = await Promise.all([getAll('classes'), getAll('sections')]);
@@ -37,12 +44,44 @@ export async function renderReportCardModule(container, appContext) {
     overrideIssueDate = todayISO();
   }
 
+  const rankOptions = {};
+  if (rankScopeOverride) rankOptions.scope = rankScopeOverride;
+  if (useWeightageOverride !== null) rankOptions.useTermWeightage = useWeightageOverride;
+  if (termWeightagesOverride) rankOptions.termWeightages = termWeightagesOverride;
+
   const data = await computeClassResults({
     sessionId: appContext.activeSessionId,
     classId: selClassId,
     sectionId: selSectionId,
     examIdFilter: selExamFilter === 'ALL' ? null : selExamFilter,
+    rankOptions: Object.keys(rankOptions).length > 0 ? rankOptions : null,
   });
+
+  const effectivePdfOrdering = pdfOrderingOverride || data.reportFormat?.pdfOrdering || 'roll';
+  const effectiveRankScope = rankScopeOverride || data.reportFormat?.rankConfig?.scope || 'class';
+  const effectiveUseWeightage =
+    useWeightageOverride !== null
+      ? useWeightageOverride
+      : (data.reportFormat?.rankConfig?.useTermWeightage ?? (data.settings?.calculationMode === 'weighted'));
+
+  // Exclude inactive students from PDF generation list view & warnings (soft-deleted behavior)
+  const activeStudentResults = data.studentResults.filter((r) => r.student.status === 'Active');
+  const activeExcludedFromRank = (data.excludedFromRank || []).filter((e) => e.student.status === 'Active');
+
+  const orderedStudentResults = [...activeStudentResults].sort((a, b) => {
+    if (effectivePdfOrdering === 'rank') {
+      const rA = a.rank !== null ? a.rank : Number.MAX_SAFE_INTEGER;
+      const rB = b.rank !== null ? b.rank : Number.MAX_SAFE_INTEGER;
+      if (rA !== rB) return rA - rB;
+    }
+    const rollA = Number(a.student.rollNumber);
+    const rollB = Number(b.student.rollNumber);
+    if (Number.isFinite(rollA) && Number.isFinite(rollB) && rollA !== rollB) return rollA - rollB;
+    return String(a.student.rollNumber || '').localeCompare(String(b.student.rollNumber || ''));
+  });
+
+  const effectiveNameFontSize =
+    schoolNameFontSizeOverride ?? data.settings?.schoolNameFontSize ?? 16.5;
 
   // Photo is deactivated by default unless format enables it or user checks the toggle
   const showStudentPhoto =
@@ -56,14 +95,34 @@ export async function renderReportCardModule(container, appContext) {
     )
   );
 
-  if (!previewStudentId || !data.studentResults.some((r) => r.student.studentId === previewStudentId)) {
-    previewStudentId = data.studentResults[0]?.student.studentId || '';
+  if (!previewStudentId || !orderedStudentResults.some((r) => r.student.studentId === previewStudentId)) {
+    previewStudentId = orderedStudentResults[0]?.student.studentId || '';
   }
 
-  const readyStudents = data.studentResults.filter((r) => r.isReadyForFinalPdf);
-  const incompleteStudents = data.studentResults.filter((r) => !r.isReadyForFinalPdf);
-  const activePreview = data.studentResults.find((r) => r.student.studentId === previewStudentId) || null;
-  const pdfOpts = { issueDateOverride: overrideIssueDate, showStudentPhoto };
+  const readyStudents = orderedStudentResults.filter((r) => r.isReadyForFinalPdf);
+  const incompleteStudents = orderedStudentResults.filter((r) => !r.isReadyForFinalPdf);
+
+  // Maintain selected set across re-renders (default: all ready students selected)
+  const readyIdSet = new Set(readyStudents.map((r) => r.student.studentId));
+  if (selectedStudentIds === null) {
+    selectedStudentIds = new Set(readyIdSet);
+  } else {
+    selectedStudentIds = new Set([...selectedStudentIds].filter((id) => readyIdSet.has(id)));
+  }
+
+  const selectedReadyStudents = readyStudents.filter((r) => selectedStudentIds.has(r.student.studentId));
+  const activePreview = orderedStudentResults.find((r) => r.student.studentId === previewStudentId) || null;
+  const previewTargets =
+    previewMode === 'single' && activePreview
+      ? [activePreview]
+      : selectedReadyStudents.length > 0
+        ? selectedReadyStudents
+        : orderedStudentResults;
+  const pdfOpts = {
+    issueDateOverride: overrideIssueDate,
+    showStudentPhoto,
+    schoolNameFontSizeOverride: effectiveNameFontSize,
+  };
 
   container.innerHTML = `
     <div class="page-header">
@@ -103,11 +162,56 @@ export async function renderReportCardModule(container, appContext) {
           <label for="rc-issue-date">Issue Date (Auto / Override)</label>
           <input type="date" id="rc-issue-date" value="${escapeHtml(overrideIssueDate)}" />
         </div>
+        <div class="field" style="width:165px;">
+          <label for="rc-pdf-order">PDF Page Ordering</label>
+          <select id="rc-pdf-order">
+            <option value="roll" ${effectivePdfOrdering === 'roll' ? 'selected' : ''}>Roll Number Wise</option>
+            <option value="rank" ${effectivePdfOrdering === 'rank' ? 'selected' : ''}>Generated Rank Wise</option>
+          </select>
+        </div>
+        <div class="field" style="width:130px;">
+          <label for="rc-name-font-size">Header Name Size (pt)</label>
+          <input type="number" id="rc-name-font-size" min="12" max="24" step="0.5" value="${effectiveNameFontSize}" />
+        </div>
         <div class="field" style="justify-content:flex-end;">
           <label class="checkbox-row" style="margin-top:18px;">
             <input type="checkbox" id="rc-include-photo" ${showStudentPhoto ? 'checked' : ''} />
             <span>Include Student Photo</span>
           </label>
+        </div>
+      </div>
+
+      <div class="notice notice-info" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <span><strong>Ranking:</strong> ${effectiveRankScope === 'class' ? 'Class-wise (All Sections Combined)' : 'Section-wise'} · ${data.rankMeta?.eligibleCount || 0} ranked, ${data.rankMeta?.excludedCount || 0} excluded</span>
+          <select id="rc-rank-scope" class="select-compact" style="width:auto;">
+            <option value="class" ${effectiveRankScope === 'class' ? 'selected' : ''}>Rank: Class-wise (All Sections)</option>
+            <option value="section" ${effectiveRankScope === 'section' ? 'selected' : ''}>Rank: Section-wise</option>
+          </select>
+          ${
+            selExamFilter === 'ALL' && allClassExams.length > 1
+              ? `
+            <label class="checkbox-row" style="padding:0;">
+              <input type="checkbox" id="rc-use-weightage" ${effectiveUseWeightage ? 'checked' : ''} />
+              <span>Weighted Consolidated Rank:</span>
+            </label>
+            ${allClassExams
+              .map((ex) => {
+                const w =
+                  termWeightagesOverride?.[ex.id] ??
+                  data.reportFormat?.rankConfig?.termWeightages?.[ex.id] ??
+                  ex.weightage ??
+                  50;
+                return `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;">
+                  <span>${escapeHtml(ex.shortName || ex.name)}:</span>
+                  <input type="number" class="rc-term-weight" data-exam-id="${ex.id}" min="0" max="100" step="1" value="${w}" style="width:58px;padding:3px 6px;" ${effectiveUseWeightage ? '' : 'disabled'} />%
+                </label>`;
+              })
+              .join('')}
+            ${effectiveUseWeightage ? '<button type="button" class="btn btn-secondary btn-xs" id="rc-apply-weights">Apply</button>' : ''}
+          `
+              : ''
+          }
         </div>
       </div>
 
@@ -119,8 +223,8 @@ export async function renderReportCardModule(container, appContext) {
         </div>
         <div class="stat-card">
           <span class="stat-label">Total Students</span>
-          <span class="stat-value">${data.studentResults.length}</span>
-          <span class="stat-meta">Ordered by Roll Number</span>
+          <span class="stat-value">${orderedStudentResults.length}</span>
+          <span class="stat-meta">Ordered by ${effectivePdfOrdering === 'rank' ? 'Generated Rank' : 'Roll Number'}</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">Ready for Final PDF</span>
@@ -152,14 +256,31 @@ export async function renderReportCardModule(container, appContext) {
       }
 
       ${
-        data.studentResults.length === 0
+        activeExcludedFromRank.length > 0
+          ? `<div class="notice notice-info" style="display:block;">
+               <strong>Excluded from Rank Calculation (${activeExcludedFromRank.length} student(s)):</strong> Ranks were generated using only eligible active students with complete marks.
+               <ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;">
+                 ${activeExcludedFromRank
+                   .slice(0, 8)
+                   .map(
+                     (ex) =>
+                       `<li><strong>Roll ${escapeHtml(ex.student.rollNumber)} — ${escapeHtml(ex.student.name)}:</strong> ${escapeHtml(ex.reason)}</li>`
+                   )
+                   .join('')}
+               </ul>
+             </div>`
+          : ''
+      }
+
+      ${
+        orderedStudentResults.length === 0
           ? `<div class="empty-state"><h3>No Students Enrolled</h3><p>Add students in Student Master to generate report cards.</p></div>`
           : `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
         <div class="meta-row">
           <label class="checkbox-row" style="padding:0;">
-            <input type="checkbox" id="rc-select-all" checked />
-            <span>Select all ready students (<span id="rc-selected-count">${readyStudents.length}</span> selected)</span>
+            <input type="checkbox" id="rc-select-all" ${readyStudents.length > 0 && selectedReadyStudents.length === readyStudents.length ? 'checked' : ''} />
+            <span>Select all ready students (<span id="rc-selected-count">${selectedReadyStudents.length}</span> selected)</span>
           </label>
         </div>
         <div class="action-group" style="flex-wrap:wrap;">
@@ -187,12 +308,12 @@ export async function renderReportCardModule(container, appContext) {
             </tr>
           </thead>
           <tbody>
-            ${data.studentResults
+            ${orderedStudentResults
               .map(
                 (r) => `
-              <tr style="${r.student.studentId === previewStudentId ? 'background:var(--brand-blue-tint);' : ''}">
+              <tr style="${previewMode === 'single' && r.student.studentId === previewStudentId ? 'background:var(--brand-blue-tint);' : ''}">
                 <td>
-                  <input type="checkbox" class="rc-student-chk" value="${r.student.studentId}" ${r.isReadyForFinalPdf ? 'checked' : 'disabled'} />
+                  <input type="checkbox" class="rc-student-chk" value="${r.student.studentId}" ${r.isReadyForFinalPdf ? (selectedStudentIds.has(r.student.studentId) ? 'checked' : '') : 'disabled'} />
                 </td>
                 <td class="text-mono"><strong>${escapeHtml(r.student.rollNumber)}</strong></td>
                 <td class="text-mono">${escapeHtml(r.student.studentId)}</td>
@@ -224,24 +345,41 @@ export async function renderReportCardModule(container, appContext) {
     </section>
 
     ${
-      activePreview
+      previewTargets.length > 0
         ? `
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h3 class="panel-title">Live A4 Report Card Preview — ${escapeHtml(activePreview.student.name)} (Roll ${escapeHtml(activePreview.student.rollNumber)})</h3>
+          <h3 class="panel-title">${
+            previewMode === 'single' && activePreview
+              ? `Live A4 Report Card Preview — ${escapeHtml(activePreview.student.name)} (Roll ${escapeHtml(activePreview.student.rollNumber)})`
+              : `Live A4 Report Card Preview — All Selected Students (${previewTargets.length})`
+          }</h3>
           <div class="meta-row" style="margin-top:3px;">
             <span>Format: ${escapeHtml(data.reportFormat?.name || 'Default')}</span>
             <span aria-hidden="true">·</span>
             <span>${selExamFilter === 'ALL' ? 'Consolidated View' : escapeHtml(data.exams[0]?.name || 'Single Exam')}</span>
             <span aria-hidden="true">·</span>
-            <span>${activePreview.isReadyForFinalPdf ? 'Validated & Ready for Final Export' : 'Draft Preview (Missing mandatory marks)'}</span>
+            <span>${
+              previewMode === 'single' && activePreview
+                ? activePreview.isReadyForFinalPdf
+                  ? 'Validated & Ready for Final Export'
+                  : 'Draft Preview (Missing mandatory marks)'
+                : `Showing ${previewTargets.length} student report card(s) in ${effectivePdfOrdering === 'rank' ? 'Rank' : 'Roll Number'} order`
+            }</span>
           </div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-download-preview-pdf" ${!activePreview.isReadyForFinalPdf ? 'disabled' : ''}>Download This PDF</button>
+        <div class="action-group">
+          ${
+            previewMode === 'single'
+              ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-preview-all-selected">Preview All Selected (${selectedReadyStudents.length})</button>
+                 <button type="button" class="btn btn-primary btn-sm" id="btn-download-preview-pdf" ${!activePreview?.isReadyForFinalPdf ? 'disabled' : ''}>Download This PDF</button>`
+              : `<button type="button" class="btn btn-primary btn-sm" id="btn-download-all-preview-pdf" ${selectedReadyStudents.length === 0 ? 'disabled' : ''}>Download Merged PDF (${selectedReadyStudents.length})</button>`
+          }
+        </div>
       </div>
-      <div class="rc-preview-viewport">
-        ${buildHtmlReportCardPreview(data, activePreview, pdfOpts)}
+      <div class="rc-preview-viewport" style="display:flex;flex-direction:column;gap:20px;align-items:center;">
+        ${previewTargets.map((t) => buildHtmlReportCardPreview(data, t, pdfOpts)).join('')}
       </div>
     </section>`
         : ''
@@ -253,20 +391,61 @@ export async function renderReportCardModule(container, appContext) {
     selSectionId = '';
     selExamFilter = 'ALL';
     previewStudentId = '';
+    previewMode = 'all_selected';
+    selectedStudentIds = null;
     includePhotoOverride = null;
+    pdfOrderingOverride = null;
+    rankScopeOverride = null;
+    useWeightageOverride = null;
+    termWeightagesOverride = null;
     renderReportCardModule(container, appContext);
   });
   container.querySelector('#rc-section')?.addEventListener('change', (e) => {
     selSectionId = e.target.value;
     previewStudentId = '';
+    previewMode = 'all_selected';
+    selectedStudentIds = null;
     renderReportCardModule(container, appContext);
   });
   container.querySelector('#rc-exam')?.addEventListener('change', (e) => {
     selExamFilter = e.target.value;
+    previewMode = 'all_selected';
+    selectedStudentIds = null;
     renderReportCardModule(container, appContext);
   });
   container.querySelector('#rc-issue-date')?.addEventListener('change', (e) => {
     overrideIssueDate = e.target.value || todayISO();
+    renderReportCardModule(container, appContext);
+  });
+  container.querySelector('#rc-pdf-order')?.addEventListener('change', (e) => {
+    pdfOrderingOverride = e.target.value;
+    renderReportCardModule(container, appContext);
+  });
+  container.querySelector('#rc-name-font-size')?.addEventListener('change', (e) => {
+    schoolNameFontSizeOverride = Math.min(24, Math.max(12, Number(e.target.value) || 16.5));
+    renderReportCardModule(container, appContext);
+  });
+  container.querySelector('#rc-rank-scope')?.addEventListener('change', (e) => {
+    rankScopeOverride = e.target.value;
+    renderReportCardModule(container, appContext);
+  });
+  container.querySelector('#rc-use-weightage')?.addEventListener('change', (e) => {
+    useWeightageOverride = e.target.checked;
+    if (e.target.checked && !termWeightagesOverride) {
+      const map = {};
+      container.querySelectorAll('.rc-term-weight').forEach((inp) => {
+        map[inp.dataset.examId] = Math.max(0, Number(inp.value) || 0);
+      });
+      termWeightagesOverride = map;
+    }
+    renderReportCardModule(container, appContext);
+  });
+  container.querySelector('#rc-apply-weights')?.addEventListener('click', () => {
+    const map = {};
+    container.querySelectorAll('.rc-term-weight').forEach((inp) => {
+      map[inp.dataset.examId] = Math.max(0, Number(inp.value) || 0);
+    });
+    termWeightagesOverride = map;
     renderReportCardModule(container, appContext);
   });
   container.querySelector('#rc-include-photo')?.addEventListener('change', (e) => {
@@ -274,33 +453,45 @@ export async function renderReportCardModule(container, appContext) {
     renderReportCardModule(container, appContext);
   });
 
-  const updateSelectedCount = () => {
-    const count = container.querySelectorAll('.rc-student-chk:checked').length;
-    const el = container.querySelector('#rc-selected-count');
-    if (el) el.textContent = String(count);
+  const syncSelectionFromDom = () => {
+    selectedStudentIds = new Set(
+      Array.from(container.querySelectorAll('.rc-student-chk:checked')).map((c) => c.value)
+    );
+    previewMode = 'all_selected';
+    renderReportCardModule(container, appContext);
   };
   container.querySelector('#rc-select-all')?.addEventListener('change', (e) => {
     container.querySelectorAll('.rc-student-chk:not(:disabled)').forEach((chk) => {
       chk.checked = e.target.checked;
     });
-    updateSelectedCount();
+    syncSelectionFromDom();
   });
   container.querySelectorAll('.rc-student-chk').forEach((chk) => {
-    chk.addEventListener('change', updateSelectedCount);
+    chk.addEventListener('change', syncSelectionFromDom);
   });
 
   container.querySelectorAll('[data-preview-rc]').forEach((btn) => {
     btn.addEventListener('click', () => {
       previewStudentId = btn.dataset.previewRc;
+      previewMode = 'single';
       renderReportCardModule(container, appContext);
     });
+  });
+
+  container.querySelector('#btn-preview-all-selected')?.addEventListener('click', () => {
+    previewMode = 'all_selected';
+    renderReportCardModule(container, appContext);
+  });
+
+  container.querySelector('#btn-download-all-preview-pdf')?.addEventListener('click', () => {
+    container.querySelector('#btn-export-merged')?.click();
   });
 
   const getSelectedReadyResults = () => {
     const ids = new Set(
       Array.from(container.querySelectorAll('.rc-student-chk:checked')).map((c) => c.value)
     );
-    return data.studentResults.filter((r) => r.isReadyForFinalPdf && ids.has(r.student.studentId));
+    return orderedStudentResults.filter((r) => r.isReadyForFinalPdf && ids.has(r.student.studentId));
   };
 
   const incrementGeneratedCounter = async (n) => {
@@ -338,7 +529,10 @@ export async function renderReportCardModule(container, appContext) {
       showToast('Select at least one ready student.', 'warning');
       return;
     }
-    showToast(`Merging ${selected.length} report card(s) in roll-number order...`, 'info');
+    showToast(
+      `Merging ${selected.length} report card(s) in ${effectivePdfOrdering === 'rank' ? 'rank' : 'roll-number'} order...`,
+      'info'
+    );
     const mergedDoc = await PDFDocument.create();
     for (const res of selected) {
       const singleBytes = await generateStudentReportPdfBytes(data, res, pdfOpts);
@@ -595,32 +789,40 @@ export async function generateStudentReportPdfBytes(data, res, opts = {}) {
 
   // A. Header Section
   if (sec.header !== false) {
+    const logoSize = 16.5;
+    const leftLogoX = margin + 2;
+    const rightLogoX = pageW - margin - 2 - logoSize;
     if (sec.schoolLogo !== false && settings.logoDataUrl) {
       try {
         const imgType = settings.logoDataUrl.includes('jpeg') || settings.logoDataUrl.includes('jpg') ? 'JPEG' : 'PNG';
-        doc.addImage(settings.logoDataUrl, imgType, margin + 2, y - 1, 16.5, 16.5);
+        doc.addImage(settings.logoDataUrl, imgType, leftLogoX, y - 1, logoSize, logoSize);
+        doc.addImage(settings.logoDataUrl, imgType, rightLogoX, y - 1, logoSize, logoSize);
       } catch (_) {
-        drawFallbackCrestPdf(doc, margin + 10.5, y + 7.5, 7.5);
+        drawFallbackCrestPdf(doc, leftLogoX + logoSize / 2, y + 7.5, 7.5);
+        drawFallbackCrestPdf(doc, rightLogoX + logoSize / 2, y + 7.5, 7.5);
       }
     } else if (sec.schoolLogo !== false) {
-      drawFallbackCrestPdf(doc, margin + 10.5, y + 7.5, 7.5);
+      drawFallbackCrestPdf(doc, leftLogoX + logoSize / 2, y + 7.5, 7.5);
+      drawFallbackCrestPdf(doc, rightLogoX + logoSize / 2, y + 7.5, 7.5);
     }
 
+    const rawFontSize = Number(opts.schoolNameFontSizeOverride ?? settings.schoolNameFontSize ?? 16.5);
+    const schoolNameFontSize = Math.min(24, Math.max(12, Number.isFinite(rawFontSize) ? rawFontSize : 16.5));
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(15);
+    doc.setFontSize(schoolNameFontSize);
     doc.setTextColor(...navy);
-    doc.text(String(settings.schoolName || 'SISTER NIVEDITA MODEL SCHOOL').toUpperCase(), pageW / 2, y + 4.5, {
+    doc.text(String(settings.schoolName || 'SISTER NIVEDITA MODEL SCHOOL').toUpperCase(), pageW / 2, y + 4.8, {
       align: 'center',
-      maxWidth: contentW - 38,
+      maxWidth: contentW - 42,
     });
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.2);
     doc.setTextColor(...mutedText);
     if (settings.schoolAddress) {
-      doc.text(String(settings.schoolAddress), pageW / 2, y + 9.5, {
+      doc.text(String(settings.schoolAddress), pageW / 2, y + 9.8, {
         align: 'center',
-        maxWidth: contentW - 40,
+        maxWidth: contentW - 42,
       });
     }
     const contactLine = [
@@ -630,7 +832,7 @@ export async function generateStudentReportPdfBytes(data, res, opts = {}) {
       .filter(Boolean)
       .join('   |   ');
     if (contactLine) {
-      doc.text(contactLine, pageW / 2, y + 13.8, { align: 'center' });
+      doc.text(contactLine, pageW / 2, y + 14.0, { align: 'center' });
     }
 
     y += 17.5;
@@ -1188,6 +1390,14 @@ function buildHtmlReportCardPreview(data, res, opts = {}) {
 
   const remarksText = (res.remarks || '').trim();
 
+  const rawFontSize = Number(opts.schoolNameFontSizeOverride ?? settings.schoolNameFontSize ?? 16.5);
+  const schoolNameFontSizePt = Math.min(24, Math.max(12, Number.isFinite(rawFontSize) ? rawFontSize : 16.5));
+  const schoolNameFontSizePx = Math.round(schoolNameFontSizePt * 1.4);
+  const logoHtml =
+    sec.schoolLogo !== false
+      ? `<img src="${settings.logoDataUrl || '/assets/logo.svg'}" alt="School Logo" class="rc-logo" referrerpolicy="no-referrer" />`
+      : '<div style="width:62px;flex-shrink:0;"></div>';
+
   return `
     <div class="rc-sheet">
       <div class="rc-outer-frame">
@@ -1195,13 +1405,9 @@ function buildHtmlReportCardPreview(data, res, opts = {}) {
           sec.header !== false
             ? `
           <div class="rc-header">
-            ${
-              sec.schoolLogo !== false
-                ? `<img src="${settings.logoDataUrl || '/assets/logo.svg'}" alt="School Logo" class="rc-logo" referrerpolicy="no-referrer" />`
-                : '<div></div>'
-            }
+            ${logoHtml}
             <div class="rc-header-center">
-              <h2 class="rc-school-name">${escapeHtml(settings.schoolName || 'SISTER NIVEDITA MODEL SCHOOL')}</h2>
+              <h2 class="rc-school-name" style="font-size:${schoolNameFontSizePx}px;">${escapeHtml(settings.schoolName || 'SISTER NIVEDITA MODEL SCHOOL')}</h2>
               <div class="rc-school-meta">${escapeHtml(settings.schoolAddress || '')}</div>
               <div class="rc-school-meta">
                 ${settings.mobileNumber ? `Phone: ${escapeHtml(settings.mobileNumber)}` : ''}
@@ -1209,7 +1415,7 @@ function buildHtmlReportCardPreview(data, res, opts = {}) {
                 ${settings.emailAddress ? `Email: ${escapeHtml(settings.emailAddress)}` : ''}
               </div>
             </div>
-            <div style="width:56px;flex-shrink:0;"></div>
+            ${logoHtml}
           </div>
           <div class="rc-report-banner">
             ${escapeHtml(settings.reportCardTitle || 'REPORT CARD')} — SESSION ${escapeHtml(data.session?.name || '')}${scopeSuffix}

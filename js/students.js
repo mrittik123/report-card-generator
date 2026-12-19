@@ -1,8 +1,9 @@
 // Student Master & Academic Enrollment Module (with Smart Excel Import/Export & Class Promotion)
 import * as XLSX from 'xlsx';
-import { getAll, runTransaction } from './database.js';
+import { deleteStudentCascade, getAll, runTransaction } from './database.js';
 import {
   closeModal,
+  confirmDialog,
   downloadBlob,
   escapeHtml,
   fileToDataUrl,
@@ -189,6 +190,7 @@ export async function renderStudentsModule(container, appContext) {
                   <div class="action-group">
                     <button type="button" class="btn btn-secondary btn-xs" data-view-st="${st.studentId}">View</button>
                     <button type="button" class="btn btn-secondary btn-xs" data-edit-st="${st.studentId}">Edit</button>
+                    <button type="button" class="btn btn-danger btn-xs" data-delete-st="${st.studentId}">Delete</button>
                   </div>
                 </td>
               </tr>`
@@ -248,6 +250,35 @@ export async function renderStudentsModule(container, appContext) {
     btn.addEventListener('click', () => {
       const st = allStudents.find((s) => s.studentId === btn.dataset.viewSt);
       if (st) openStudentProfileModal(st, allEnrollments, sessions, classes, sections);
+    });
+  });
+
+  container.querySelectorAll('[data-delete-st]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const record = rows.find((r) => r.studentId === btn.dataset.deleteSt);
+      if (!record) return;
+      const confirmed = await confirmDialog({
+        title: 'Delete Student Permanently',
+        message: `Are you sure you want to permanently delete "${record.name}" (${record.studentId})? This will also remove all enrollments, scholastic marks, co-scholastic grades, and attendance records for this student across all sessions and examinations. This action cannot be undone.`,
+        confirmLabel: 'Delete Permanently',
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        const res = await deleteStudentCascade(record.studentId);
+        const totalRemoved =
+          (res.counts?.enrollments || 0) +
+          (res.counts?.marks || 0) +
+          (res.counts?.grades || 0) +
+          (res.counts?.attendance || 0);
+        showToast(
+          `Deleted "${record.name}" (${record.studentId}) and ${totalRemoved} associated record(s).`,
+          'success'
+        );
+        renderStudentsModule(container, appContext);
+      } catch (err) {
+        showToast(`Failed to delete student: ${err.message}`, 'error');
+      }
     });
   });
 

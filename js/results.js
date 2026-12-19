@@ -26,12 +26,18 @@ let selSubjectId = '';
  * Computes complete validated academic results for all enrolled students in a class/section.
  * BOTH the Consolidated Marks Sheet and the PDF Report Card Generator consume this exact output.
  */
-export async function computeClassResults({ sessionId, classId, sectionId = '', examIdFilter = null }) {
+export async function computeClassResults({
+  sessionId,
+  classId,
+  sectionId = '',
+  examIdFilter = null,
+  rankOptions = null,
+}) {
   const [
     sessions,
     classes,
     sections,
-    students,
+    allClassStudents,
     subjects,
     classExamsAll,
     allComponents,
@@ -47,7 +53,7 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
     getAll('academicSessions'),
     getAll('classes'),
     getAll('sections'),
-    getEnrolledStudents(sessionId, classId, sectionId),
+    getEnrolledStudents(sessionId, classId, ''),
     getSubjectsForClass(classId),
     getExaminationsForClass(classId),
     getAll('components'),
@@ -124,7 +130,15 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
     }
   }
 
-  const studentResults = students.map((st) => {
+  const rankScope = rankOptions?.scope || reportFormat?.rankConfig?.scope || 'class';
+  const useTermWeightageForRank =
+    rankOptions?.useTermWeightage ??
+    reportFormat?.rankConfig?.useTermWeightage ??
+    (calcMode === 'weighted');
+  const configuredTermWeightages =
+    rankOptions?.termWeightages || reportFormat?.rankConfig?.termWeightages || null;
+
+  const allStudentResults = allClassStudents.map((st) => {
     const missingItems = [];
     if (!st.name || !st.fatherName || !st.rollNumber) {
       missingItems.push('Required student identity fields (Name, Father Name, or Roll Number)');
@@ -304,6 +318,34 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
       passStatus = grandExactPercent >= Number(settings.passPercentage || 33) ? 'PASS' : 'NEEDS IMPROVEMENT';
     }
 
+    // Compute rank score (supports consolidated Term 1 + Term 2 weightage)
+    let rankScore = grandExactPercent;
+    let weightedRankMarks = null;
+    if (exams.length > 1 && useTermWeightageForRank) {
+      let weightedRankSum = 0;
+      let totalRankWeight = 0;
+      for (const ex of exams) {
+        const w = Number(configuredTermWeightages?.[ex.id] ?? ex.weightage ?? 50) || 0;
+        let exObt = 0;
+        let exMax = 0;
+        for (const subRes of subjectResults) {
+          const tr = subRes.terms.find((t) => t.examId === ex.id);
+          if (tr) {
+            exObt += tr.obtained || 0;
+            exMax += tr.max || 0;
+          }
+        }
+        if (exMax > 0 && w > 0) {
+          weightedRankSum += (exObt / exMax) * w;
+          totalRankWeight += w;
+        }
+      }
+      if (totalRankWeight > 0) {
+        weightedRankMarks = roundNumber(weightedRankSum, 2);
+        rankScore = (weightedRankSum / totalRankWeight) * 100;
+      }
+    }
+
     return {
       student: st,
       subjects: subjectResults,
@@ -313,6 +355,8 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
       grandDisplayPercent: grandExactPercent !== null ? formatPercent(grandExactPercent, decimals) : '—',
       grandGrade,
       rank: null,
+      rankScore,
+      weightedRankMarks,
       passStatus,
       totalExpectedMarks,
       totalEnteredMarks,
@@ -334,24 +378,60 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
     };
   });
 
-  // Compute ranks ONLY when all students in the scope have complete marks
-  const eligibleForRank = studentResults.filter((r) => r.hasCompleteMarks && r.grandExactPercent !== null);
-  if (eligibleForRank.length > 0 && eligibleForRank.length === studentResults.length) {
+  // Rank calculation:
+  // - Default: Class-wise combining all sections (or section-wise if configured)
+  // - Inactive or incomplete-mark students are excluded without blocking rank generation
+  // - Tie-breaking: alphabetical by student name, with continuous numbering (1, 2, 3, 4...)
+  const rankingPool =
+    rankScope === 'section' && sectionId
+      ? allStudentResults.filter((r) => r.student.sectionId === sectionId)
+      : allStudentResults;
+
+  const eligibleForRank = [];
+  const excludedFromRankAll = [];
+  for (const r of rankingPool) {
+    if (r.student.status !== 'Active') {
+      excludedFromRankAll.push({
+        student: r.student,
+        reason: `Student status is ${r.student.status || 'Inactive'}`,
+      });
+    } else if (!r.hasCompleteMarks || r.grandExactPercent === null || r.rankScore === null) {
+      excludedFromRankAll.push({
+        student: r.student,
+        reason:
+          r.missingItems.length > 0
+            ? `Missing marks (${r.missingItems.slice(0, 2).join('; ')})`
+            : 'Incomplete marks',
+      });
+    } else {
+      eligibleForRank.push(r);
+    }
+  }
+
+  if (eligibleForRank.length > 0) {
     const sortedForRank = [...eligibleForRank].sort((a, b) => {
-      if (b.grandExactPercent !== a.grandExactPercent) return b.grandExactPercent - a.grandExactPercent;
-      return b.grandObtained - a.grandObtained;
+      const scoreDiff = roundNumber(b.rankScore, 4) - roundNumber(a.rankScore, 4);
+      if (scoreDiff !== 0) return scoreDiff;
+      const obtDiff = roundNumber(b.grandObtained, 4) - roundNumber(a.grandObtained, 4);
+      if (obtDiff !== 0) return obtDiff;
+      const nameCmp = String(a.student.name || '').localeCompare(String(b.student.name || ''), undefined, {
+        sensitivity: 'base',
+      });
+      if (nameCmp !== 0) return nameCmp;
+      return String(a.student.studentId || '').localeCompare(String(b.student.studentId || ''));
     });
-    let currentRank = 1;
     sortedForRank.forEach((item, idx) => {
-      if (
-        idx > 0 &&
-        roundNumber(item.grandExactPercent, 4) < roundNumber(sortedForRank[idx - 1].grandExactPercent, 4)
-      ) {
-        currentRank = idx + 1;
-      }
-      item.rank = currentRank;
+      item.rank = idx + 1;
     });
   }
+
+  const studentResults = sectionId
+    ? allStudentResults.filter((r) => r.student.sectionId === sectionId)
+    : allStudentResults;
+
+  const excludedFromRank = sectionId
+    ? excludedFromRankAll.filter((e) => e.student.sectionId === sectionId)
+    : excludedFromRankAll;
 
   return {
     session,
@@ -364,6 +444,14 @@ export async function computeClassResults({ sessionId, classId, sectionId = '', 
     reportFields: sortByOrder(reportFields.filter((f) => f.active !== false)),
     settings,
     studentResults,
+    excludedFromRank,
+    rankMeta: {
+      scope: rankScope,
+      useTermWeightage: useTermWeightageForRank,
+      eligibleCount: eligibleForRank.length,
+      excludedCount: excludedFromRankAll.length,
+      excludedInViewCount: excludedFromRank.length,
+    },
     scByExamSubject,
   };
 }

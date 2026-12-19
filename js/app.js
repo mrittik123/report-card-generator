@@ -486,6 +486,10 @@ async function renderSchoolSettings(container) {
             <input type="text" id="set-rc-title" value="${escapeHtml(settings.reportCardTitle || 'PROGRESS REPORT CARD')}" />
           </div>
           <div class="field">
+            <label for="set-school-name-size">School Name Font Size (pt, PDF Header)</label>
+            <input type="number" id="set-school-name-size" min="12" max="24" step="0.5" value="${settings.schoolNameFontSize ?? 16.5}" />
+          </div>
+          <div class="field">
             <label for="set-backup-days">Backup Reminder Interval (Days)</label>
             <input type="number" id="set-backup-days" min="1" max="90" value="${settings.backupReminderDays ?? 7}" />
           </div>
@@ -591,6 +595,7 @@ async function renderSchoolSettings(container) {
       mobileNumber: container.querySelector('#set-mobile').value.trim(),
       emailAddress: container.querySelector('#set-email').value.trim(),
       reportCardTitle: container.querySelector('#set-rc-title').value.trim(),
+      schoolNameFontSize: Math.min(24, Math.max(12, Number(container.querySelector('#set-school-name-size').value) || 16.5)),
       backupReminderDays: Math.max(1, Number(container.querySelector('#set-backup-days').value) || 7),
       classTeacherLabel: container.querySelector('#set-ct-label').value.trim() || 'Class Teacher',
       principalLabel: container.querySelector('#set-pr-label').value.trim() || 'Principal',

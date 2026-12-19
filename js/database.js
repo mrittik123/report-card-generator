@@ -125,6 +125,64 @@ export async function deleteMany(storeName, keys) {
 }
 
 /**
+ * Permanently deletes a student and all associated records (enrollments, marks,
+ * co-scholastic grades, and attendance) across all sessions and exams in a single
+ * atomic IndexedDB transaction.
+ */
+export async function deleteStudentCascade(studentId) {
+  if (!studentId) return { deleted: false };
+  const [enrollments, marks, grades, attendance] = await Promise.all([
+    getAll("enrollments"),
+    getAll("studentMarks"),
+    getAll("studentGrades"),
+    getAll("studentAttendance"),
+  ]);
+  const enrollmentKeys = enrollments
+    .filter((e) => e.studentId === studentId)
+    .map((e) => e.id);
+  const markKeys = marks
+    .filter((m) => m.studentId === studentId)
+    .map((m) => m.id);
+  const gradeKeys = grades
+    .filter((g) => g.studentId === studentId)
+    .map((g) => g.id);
+  const attKeys = attendance
+    .filter((a) => a.studentId === studentId)
+    .map((a) => a.id);
+
+  await runTransaction(
+    [
+      "students",
+      "enrollments",
+      "studentMarks",
+      "studentGrades",
+      "studentAttendance",
+    ],
+    "readwrite",
+    (tx) => {
+      tx.objectStore("students").delete(studentId);
+      const enrStore = tx.objectStore("enrollments");
+      enrollmentKeys.forEach((k) => enrStore.delete(k));
+      const markStore = tx.objectStore("studentMarks");
+      markKeys.forEach((k) => markStore.delete(k));
+      const gradeStore = tx.objectStore("studentGrades");
+      gradeKeys.forEach((k) => gradeStore.delete(k));
+      const attStore = tx.objectStore("studentAttendance");
+      attKeys.forEach((k) => attStore.delete(k));
+    }
+  );
+  return {
+    deleted: true,
+    counts: {
+      enrollments: enrollmentKeys.length,
+      marks: markKeys.length,
+      grades: gradeKeys.length,
+      attendance: attKeys.length,
+    },
+  };
+}
+
+/**
  * Runs a multi-store atomic transaction.
  */
 export async function runTransaction(storeNames, mode, callback) {
